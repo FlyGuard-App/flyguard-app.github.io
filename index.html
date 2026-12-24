@@ -277,6 +277,10 @@ textarea.in { min-height: 64px; resize: vertical; }
 .step-row.next .lbl { font-weight: 600; }
 .d-h { margin: 0; font-size: 15px; font-weight: 600; }
 .acts-row .btn { min-height: 48px; }
+/* Produkt bearbeiten: «Speichern» breit oben, «Löschen» und «Abbrechen» je halb darunter */
+.pform.editing .acts-row { flex-wrap: wrap; }
+.pform.editing .acts-row .btn { flex: 1 1 0; }
+.pform.editing .acts-row .btn.primary { flex: 1 0 100%; }
 /* Garantiefälle */
 .g-acts { padding: 0 0 6px 34px; }
 .g-link { align-self: flex-start; border: 0; background: none; color: var(--accent); font: inherit; font-size: 14px; font-weight: 600; cursor: pointer; padding: 6px 0 2px 34px; }
@@ -295,6 +299,25 @@ textarea.in { min-height: 64px; resize: vertical; }
 .g-add svg { width: 24px; height: 24px; }
 .g-foto img { width: 100%; height: 100%; object-fit: cover; display: block; }
 .g-foto span { position: absolute; top: 3px; right: 3px; width: 20px; height: 20px; border-radius: 50%; background: rgba(0, 0, 0, .6); color: #fff; font-size: 14px; line-height: 20px; text-align: center; }
+/* Mehrere Produkte pro Garantiefall: ankreuzen, darunter der Schaden zu diesem Produkt */
+.g-item { border: 1px solid var(--line); border-radius: var(--r-ctl); background: var(--surface-2); }
+.g-item.on { border-color: var(--primary); }
+.g-item .g-opt { border: 0; background: none; }
+.g-item .g-sub { display: flex; flex-direction: column; gap: 6px; padding: 0 12px 12px 40px; }
+.g-item .g-sub .in { background-color: var(--surface); }
+.g-item .g-sub .in.err { background-color: var(--danger-soft); }
+.g-opts.err .g-item { border-color: var(--danger); }
+/* Termin an den Kunden senden */
+.msg { white-space: pre-line; overflow-wrap: anywhere; background: var(--surface-2); border: 1px solid var(--line); border-radius: 12px; padding: 12px; font-size: 15px; line-height: 1.45; }
+.btn .cut { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.step-row .lnks { display: flex; flex: none; }
+/* Kleine Knöpfe: gleich gross gezeichnet, aber mindestens 44 px hoch antippbar (unsichtbare Fläche) */
+.back, .chg, .g-link, .acct, .icon-btn, .d-fold, .seg button { position: relative; }
+.back::after, .chg::after, .g-link::after, .acct::after, .icon-btn::after, .d-fold::after, .seg button::after { content: ""; position: absolute; inset: -6px 0; }
+.icon-btn::after { inset: -2px; }
+.seg button::after { inset: -2px 0; }
+.g-link::after { inset: -6px 0 -10px; }
+.d-fold::after { inset: -11px 0; }
 .vh { position: absolute; width: 1px; height: 1px; opacity: 0; pointer-events: none; }
 </style>
 </head>
@@ -381,15 +404,15 @@ textarea.in { min-height: 64px; resize: vertical; }
         </div>
         <div class="field" id="farbeTextWrap" hidden><label for="fFarbeText">Farbwunsch des Kunden</label><input class="in" id="fFarbeText" placeholder="z. B. RAL 7016, Braun, Bronze" autocomplete="off" enterkeyhint="next"></div>
         <div class="grid2">
-          <div class="field"><label for="fBreite">Breite</label><div class="unit"><input class="in" id="fBreite" inputmode="decimal" autocomplete="off" placeholder="0"><span>cm</span></div></div>
-          <div class="field"><label for="fHoehe">Höhe</label><div class="unit"><input class="in" id="fHoehe" inputmode="decimal" autocomplete="off" placeholder="0"><span>cm</span></div></div>
+          <div class="field"><label for="fBreite">Breite</label><div class="unit"><input class="in" id="fBreite" inputmode="decimal" autocomplete="off"><span>cm</span></div></div>
+          <div class="field"><label for="fHoehe">Höhe</label><div class="unit"><input class="in" id="fHoehe" inputmode="decimal" autocomplete="off"><span>cm</span></div></div>
         </div>
         <div class="hint" id="hMasse"></div>
         <div class="field"><label for="fBem">Bemerkungen <i>(optional)</i></label><textarea class="in" id="fBem" placeholder="z. B. Fenstergriff beachten"></textarea></div>
         <div class="acts-row">
+          <button class="btn primary" id="fAdd" disabled><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg><span id="fAddLbl">Hinzufügen</span></button>
           <button class="btn danger" id="fDelete" hidden>Löschen</button>
           <button class="btn ghost" id="fCancel" hidden>Abbrechen</button>
-          <button class="btn primary" id="fAdd" disabled><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg><span id="fAddLbl">Hinzufügen</span></button>
         </div>
       </div>
       <div class="list" id="list"></div>
@@ -504,7 +527,7 @@ textarea.in { min-height: 64px; resize: vertical; }
       tuer: makeGrid(range(80, 200), range(200, 260), function (w, h) { return 500 + 37.5 * (w - 90) / 10 + 15 * (h - 210) / 10; })
     }
   };
-  var APP_VERSION = '19.11.2026 · 8c';
+  var APP_VERSION = '24.12.2026 · 8d';
   var KEY_STATE = 'flyguard-erfassung-v1', KEY_MASTER = 'flyguard-stammdaten-v2';
   // «lauf» (flache Laufschiene: 'Ja' / 'Nein' / '') hat kein Eingabefeld, sondern den Ja/Nein-Schalter
   // Tiefe wird seit 7h nicht mehr erfasst (alte Aufträge behalten ihre Tiefe im Excel)
@@ -873,7 +896,7 @@ textarea.in { min-height: 64px; resize: vertical; }
   $('fixCancel').addEventListener('click', function () {
     var k = state.korrektur; if (!k) return;
     dialog('<h3>Korrektur abbrechen?</h3><p>Deine Änderungen werden verworfen. ' + (k.kind === 'direkt' ? 'Der Kaufvertrag ' : 'Die Offerte ') + esc(k.nr) + ' bleibt, wie sie gespeichert ist.</p>' +
-      '<div class="acts"><button class="btn primary" data-act="new">Korrektur abbrechen</button><button class="btn" data-act="close">Weiter korrigieren</button></div>');
+      '<div class="acts"><button class="btn danger" data-act="new">Korrektur abbrechen</button><button class="btn" data-act="close">Weiter korrigieren</button></div>');
   });
   function renderAll(syncForm) { renderCustomer(); renderForm(syncForm); renderList(); renderFolds(); renderSummary(); renderFix(); renderAuth(); save(); }
 
@@ -882,7 +905,7 @@ textarea.in { min-height: 64px; resize: vertical; }
   function closeDialog() { $('dlgBg').hidden = true; document.body.classList.remove('locked'); }
   var dialogActions = {};
   $('dlgBg').addEventListener('click', function (ev) {
-    var a = ev.target.closest('[data-act]'); if (!a) { if (ev.target === this && !busy) closeDialog(); return; }
+    var a = ev.target.closest('[data-act]'); if (!a) return;   // Ein Tipp neben das Fenster schliesst es nicht, sonst ginge z. B. eine Unterschrift verloren
     var fn = dialogActions[a.dataset.act]; if (fn) fn(a);
   });
   dialogActions.close = function () { closeDialog(); };
@@ -893,7 +916,7 @@ textarea.in { min-height: 64px; resize: vertical; }
   document.addEventListener('click', function (ev) { if (!$('menu').hidden && !ev.target.closest('#menu') && !ev.target.closest('#menuBtn')) toggleMenu(false); });
   $('mClear').addEventListener('click', function () {
     toggleMenu(false);
-    dialog('<h3>Neue Erfassung?</h3><p>Alle Kundendaten und Produkte dieser Erfassung werden gelöscht. Bereits gespeicherte Aufträge bleiben in Excel.</p><div class="acts"><button class="btn primary" data-act="new">Alles leeren</button><button class="btn" data-act="close">Abbrechen</button></div>');
+    dialog('<h3>Neue Erfassung?</h3><p>Alle Kundendaten und Produkte dieser Erfassung werden gelöscht. Bereits gespeicherte Aufträge bleiben in Excel.</p><div class="acts"><button class="btn danger" data-act="new">Alles leeren</button><button class="btn" data-act="close">Abbrechen</button></div>');
   });
   $('mReload').addEventListener('click', function () { toggleMenu(false); loadMaster(true); });
   // Neueste Version holen: andere Adresse umgeht den Zwischenspeicher, die Erfassung bleibt erhalten
@@ -1655,7 +1678,7 @@ textarea.in { min-height: 64px; resize: vertical; }
       }
     };
     dialogActions.ownRemove = function () {
-      dialog('<h3>Unterschrift entfernen?</h3><p>Neue Offerten und Kaufverträge zeigen dann wieder nur «' + esc(firma().firma) + '». Bereits erstellte PDFs bleiben unverändert.</p><div class="acts"><button class="btn primary" data-act="ownRemoveGo">Entfernen</button><button class="btn" data-act="close">Abbrechen</button></div>');
+      dialog('<h3>Unterschrift entfernen?</h3><p>Neue Offerten und Kaufverträge zeigen dann wieder nur «' + esc(firma().firma) + '». Bereits erstellte PDFs bleiben unverändert.</p><div class="acts"><button class="btn danger" data-act="ownRemoveGo">Entfernen</button><button class="btn" data-act="close">Abbrechen</button></div>');
     };
     dialogActions.ownRemoveGo = async function () {
       try {
@@ -1763,7 +1786,7 @@ textarea.in { min-height: 64px; resize: vertical; }
       // Kommt die Erfassung aus einem Garantiefall ausserhalb der Garantie: neue Auftragsnr beim Fall eintragen (schliesst ihn ab)
       var gNote = '';
       if (state.garantieFall) {
-        try { await writeRowCells('tblGarantie', 'Fall-Nr', state.garantieFall, { 'Neue Offerte': p.orderNo }); }
+        try { await writeCaseCells(state.garantieFall, { 'Neue Offerte': p.orderNo }); }
         catch (e) { gNote = ' Garantiefall ' + state.garantieFall + ' konnte nicht verknüpft werden (' + ((e && e.message) || e) + '). Bitte im Büro-Excel bei «Neue Offerte» ' + p.orderNo + ' eintragen.'; }
       }
       lastPdf = { blob: pdf, name: fileName };
@@ -2092,11 +2115,31 @@ textarea.in { min-height: 64px; resize: vertical; }
   function isoOf(d) { return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); }
   function custName(r) { return [ov(r, 'Vorname'), ov(r, 'Nachname')].map(trimmed).filter(Boolean).join(' '); }
   function findOrder(nr) { return ord.rows.filter(function (r) { return trimmed(ov(r, 'Auftragsnr')) === nr; })[0]; }
-  // Garantiefälle (Tabelle tblGarantie): ein Produkt pro Fall, Fall-Nr = Auftragsnr-G1, -G2 …
+  // Garantiefälle (Tabelle tblGarantie): Fall-Nr = Auftragsnr-G1, -G2 …; ein Fall kann mehrere Produkte haben, im Excel steht pro Produkt eine Zeile.
+  // Der Ablauf (Bestellt, Termin, Erledigt …) steht in jeder Zeile des Falls gleich, die Kosten nur in der ersten (kleinste Pos), damit nichts doppelt zählt.
   function gv(r, name) { var i = ord.GH.indexOf(name); return i < 0 ? '' : r[i]; }
-  function findCase(fall) { return ord.gar.filter(function (g) { return trimmed(gv(g, 'Fall-Nr')) === fall; })[0]; }
+  var CASE_COST = ['Kosten Einkauf CHF', 'Kosten Lieferung CHF'];
+  function caseRows(fall) {
+    return ord.gar.filter(function (g) { return trimmed(gv(g, 'Fall-Nr')) === fall; })
+      .sort(function (a, b) { return (Number(gv(a, 'Pos')) || 0) - (Number(gv(b, 'Pos')) || 0); });
+  }
+  function findCase(fall) { return caseRows(fall)[0]; }
+  // Alle Fälle, jeder nur einmal (mit seiner ersten Zeile)
+  function mainCases() { return ord.gar.filter(function (g) { return findCase(trimmed(gv(g, 'Fall-Nr'))) === g; }); }
+  // Angaben aller Produkte eines Falls, ohne Wiederholung, z. B. «Küche, Wohnzimmer»
+  function caseList(g, name) {
+    var out = [];
+    caseRows(trimmed(gv(g, 'Fall-Nr'))).forEach(function (x) {
+      var v = trimmed(gv(x, name)) || (name === 'Bereich' ? 'Pos. ' + trimmed(gv(x, 'Pos')) : ''); if (v && out.indexOf(v) < 0) out.push(v);
+    });
+    return out.join(', ');
+  }
+  function caseSum(g, name) {
+    var rows = caseRows(trimmed(gv(g, 'Fall-Nr'))).filter(function (x) { return hasVal(gv(x, name)); });
+    return rows.length ? round(rows.reduce(function (s, x) { return s + (Number(gv(x, name)) || 0); }, 0), 2) : '';
+  }
   function casesOf(nr) {
-    return ord.gar.filter(function (g) { return trimmed(gv(g, 'Auftragsnr')) === nr; })
+    return mainCases().filter(function (g) { return trimmed(gv(g, 'Auftragsnr')) === nr; })
       .sort(function (a, b) { return (Number(String(gv(a, 'Fall-Nr')).split('-G')[1]) || 0) - (Number(String(gv(b, 'Fall-Nr')).split('-G')[1]) || 0); });
   }
   function caseClosed(g) { return /^Erledigt/.test(trimmed(gv(g, 'Nächster Schritt'))); }
@@ -2151,7 +2194,7 @@ textarea.in { min-height: 64px; resize: vertical; }
     if (q) list = list.filter(function (r) { return ['Auftragsnr', 'Vorname', 'Nachname', 'Ort', 'Telefon'].map(function (k) { return ov(r, k); }).join(' ').toLowerCase().indexOf(q) >= 0; });
     else list = list.filter(function (r) { return stepCls(ov(r, 'Nächster Schritt')) !== 'grey'; });
     // Garantiefälle: offene immer, erledigte nur über die Suche (wie bei den Aufträgen)
-    var gl = ord.gar;
+    var gl = mainCases();
     if (q) gl = gl.filter(function (g) { return ['Fall-Nr', 'Auftragsnr', 'Vorname', 'Nachname', 'Ort', 'Telefon'].map(function (k) { return gv(g, k); }).join(' ').toLowerCase().indexOf(q) >= 0; });
     else gl = gl.filter(function (g) { return !caseClosed(g); });
     if (!list.length && !gl.length) { box.innerHTML = '<div class="empty">' + (q ? 'Kein Auftrag gefunden.' : 'Keine offenen Aufträge.') + '</div>'; return; }
@@ -2175,8 +2218,8 @@ textarea.in { min-height: 64px; resize: vertical; }
         // Garantiefall: Name, Fall-Nr; darunter Termin (falls geplant) oder Ort, Bereich, gemeldet am
         var g = it.g, tm = gv(g, 'Termin geplant');
         var gsub = (hasVal(tm) && !hasVal(gv(g, 'Erledigt am')))
-          ? [serialDT(tm), trimmed(gv(g, 'Ort')), trimmed(gv(g, 'Bereich'))]
-          : [trimmed(gv(g, 'Ort')), trimmed(gv(g, 'Bereich')), serialText(gv(g, 'Gemeldet am')) ? 'gemeldet ' + serialText(gv(g, 'Gemeldet am')) : ''];
+          ? [serialDT(tm), trimmed(gv(g, 'Ort')), caseList(g, 'Bereich')]
+          : [trimmed(gv(g, 'Ort')), caseList(g, 'Bereich'), serialText(gv(g, 'Gemeldet am')) ? 'gemeldet ' + serialText(gv(g, 'Gemeldet am')) : ''];
         html += '<button class="ord" data-nr="' + esc(trimmed(gv(g, 'Auftragsnr'))) + '">' +
           '<span class="l1"><span class="who">' + esc(caseName(g) || 'Ohne Namen') + '</span><span class="nr">, ' + esc(trimmed(gv(g, 'Fall-Nr'))) + '</span></span>' +
           '<span class="sub">' + esc(gsub.filter(Boolean).join(', ')) + '</span></button>';
@@ -2211,7 +2254,11 @@ textarea.in { min-height: 64px; resize: vertical; }
   }
   function stepRow(done, next, label, sub, btnHtml) {
     return '<div class="step-row' + (done ? ' done' : '') + (next ? ' next' : '') + '"><span class="dot">' + (done ? ICON_OK : '') + '</span>' +
-      '<span class="lbl">' + esc(label) + (sub ? '<small>' + esc(sub) + '</small>' : '') + '</span>' + (btnHtml || '') + '</div>';
+      '<span class="lbl">' + esc(label) + (sub ? '<small>' + esc(sub).replace(/\n/g, '<br>') + '</small>' : '') + '</span>' + (btnHtml || '') + '</div>';
+  }
+  // «senden» neben «ändern», solange der Termin noch bevorsteht
+  function sendLink(open, serial, attr, chg) {
+    return open && terminAhead(serial) ? '<span class="lnks"><button class="chg" data-ordact="tSend"' + attr + '>senden</button>' + chg + '</span>' : chg;
   }
   function renderDetail() {
     var r = findOrder(ord.sel), box = $('ordDetail');
@@ -2282,7 +2329,8 @@ textarea.in { min-height: 64px; resize: vertical; }
       var nextF = nextStep(F, function (f) { return ov(r, f); });
       F.forEach(function (x) {
         var v = ov(r, x.f), isNext = nextF === x.f && !(dun && x.f === 'Bezahlt am');
-        if (hasVal(v)) steps += stepRow(true, false, x.l, x.time ? serialDT(v) : serialText(v), '<button class="chg" data-ordact="edit" data-f="' + esc(x.f) + '" data-label="' + esc(x.l) + '"' + (x.time ? ' data-time="1"' : '') + '>ändern</button>');
+        if (hasVal(v)) steps += stepRow(true, false, x.l, x.time ? serialDT(v) : serialText(v),
+          sendLink(x.time && !hasVal(ov(r, 'Montiert am')), v, '', '<button class="chg" data-ordact="edit" data-f="' + esc(x.f) + '" data-label="' + esc(x.l) + '"' + (x.time ? ' data-time="1"' : '') + '>ändern</button>'));
         else if (x.needs && !hasVal(ov(r, x.needs))) steps += stepRow(false, false, x.l, x.needsTxt, '');
         else steps += stepRow(false, isNext, x.l, '', '<button class="btn' + (isNext ? ' primary' : '') + '" data-ordact="' + (x.act || (x.pick ? 'date' : 'set')) + '" data-f="' + esc(x.f) + '" data-label="' + esc(x.l) + '"' + (x.time ? ' data-time="1"' : '') + '>' + esc(x.b) + '</button>');
       });
@@ -2324,7 +2372,7 @@ textarea.in { min-height: 64px; resize: vertical; }
         if (/neue Offerte/.test(s)) wie = 'neue Offerte ' + trimmed(gv(g, 'Neue Offerte'));
         else if (/ohne Offerte/.test(s)) wie = 'ohne Offerte abgeschlossen';
         else wie = 'erledigt ' + serialText(gv(g, 'Erledigt am'));
-        return stepRow(true, false, fall + ', ' + (trimmed(gv(g, 'Bereich')) || 'Pos. ' + trimmed(gv(g, 'Pos'))), [trimmed(gv(g, 'Schaden')), wie].filter(Boolean).join(', '),
+        return stepRow(true, false, fall + ', ' + caseList(g, 'Bereich'), [caseList(g, 'Schaden'), wie].filter(Boolean).join(', '),
           hasVal(gv(g, 'Erledigt am')) ? '<button class="chg" data-ordact="edit" data-fall="' + esc(fall) + '" data-f="Erledigt am" data-label="Erledigt">ändern</button>' : '');
       }).join('');
       // Auf-/zuklappbar wie «Produkte», beim Öffnen eines Auftrags immer zu
@@ -2341,7 +2389,10 @@ textarea.in { min-height: 64px; resize: vertical; }
   // Ein offener Garantiefall mit eigenem Ablauf. Innerhalb der Garantiezeit ist es immer Garantie.
   function caseCard(g) {
     var fall = trimmed(gv(g, 'Fall-Nr')), gar = trimmed(gv(g, 'Garantie')), df = ' data-fall="' + esc(fall) + '"';
-    var meld = [serialText(gv(g, 'Gemeldet am')), trimmed(gv(g, 'Bereich')) || 'Pos. ' + trimmed(gv(g, 'Pos')), trimmed(gv(g, 'Schaden')), trimmed(gv(g, 'Bemerkung'))].filter(Boolean).join(', ');
+    // Datum, dann pro Produkt eine Zeile, zuletzt die Bemerkung
+    var meld = [serialText(gv(g, 'Gemeldet am'))].concat(caseRows(fall).map(function (x) {
+      return [trimmed(gv(x, 'Bereich')) || 'Pos. ' + trimmed(gv(x, 'Pos')), trimmed(gv(x, 'Schaden'))].filter(Boolean).join(', ');
+    }), trimmed(gv(g, 'Bemerkung'))).filter(Boolean).join('\n');
     var rows = stepRow(true, false, 'Gemeldet', meld, '<button class="chg" data-ordact="gEdit"' + df + '>ändern</button>'), extra = '';
     if (gar === 'Ja') {
       rows += stepRow(true, false, 'Garantie', 'gültig bis ' + serialText(gv(g, 'Garantie bis')), '');
@@ -2354,10 +2405,11 @@ textarea.in { min-height: 64px; resize: vertical; }
       var nextF = nextStep(F, function (f) { return gv(g, f); });
       F.forEach(function (x) {
         var v = gv(g, x.f), isNext = nextF === x.f, a = df + ' data-f="' + esc(x.f) + '" data-label="' + esc(x.l) + '"' + (x.time ? ' data-time="1"' : '');
-        if (hasVal(v)) rows += stepRow(true, false, x.l, x.time ? serialDT(v) : serialText(v), '<button class="chg" data-ordact="edit"' + a + '>ändern</button>');
+        if (hasVal(v)) rows += stepRow(true, false, x.l, x.time ? serialDT(v) : serialText(v),
+          sendLink(x.time && !hasVal(gv(g, 'Erledigt am')), v, df, '<button class="chg" data-ordact="edit"' + a + '>ändern</button>'));
         else rows += stepRow(false, isNext, x.l, '', '<button class="btn' + (isNext ? ' primary' : '') + '" data-ordact="' + (x.pick ? 'date' : 'set') + '"' + a + '>' + esc(x.b) + '</button>');
       });
-      var kE = gv(g, 'Kosten Einkauf CHF'), kL = gv(g, 'Kosten Lieferung CHF'), hk = hasVal(kE) || hasVal(kL);
+      var kE = caseSum(g, 'Kosten Einkauf CHF'), kL = caseSum(g, 'Kosten Lieferung CHF'), hk = hasVal(kE) || hasVal(kL);
       rows += '<div class="step-row"><span class="lbl' + (hk ? '' : ' muted') + '">Kosten Ersatz' +
         (hk ? '<small>' + ['Einkauf CHF ' + fmt2.format(Number(kE) || 0), 'Lieferung CHF ' + fmt2.format(Number(kL) || 0)].join(', ') + '</small>' : '') + '</span>' +
         '<button class="chg" data-ordact="gCost"' + df + '>' + (hk ? 'ändern' : 'eintragen') + '</button></div>';
@@ -2379,10 +2431,32 @@ textarea.in { min-height: 64px; resize: vertical; }
   // weil die Tabelle im Excel inzwischen sortiert oder gefiltert sein kann.
   var wsIdCache = {};
   async function writeRowCells(table, keyCol, key, map) {
-    var id = await workbookId();
-    var t = await tableData(table), H = t.headers, iK = H.indexOf(keyCol), idx = -1;
+    var t = await tableData(table), iK = t.headers.indexOf(keyCol), idx = -1;
     t.rows.forEach(function (r, i) { if (idx < 0 && trimmed(r[iK]) === key) idx = i; });
-    if (idx < 0) throw new Error((table === 'tblGarantie' ? 'Garantiefall ' : 'Auftrag ') + key + ' wurde im Büro-Excel nicht gefunden.');
+    if (idx < 0) throw new Error('Auftrag ' + key + ' wurde im Büro-Excel nicht gefunden.');
+    await writeRowAt(table, t.headers, idx, map);
+  }
+  // Zeilen eines Garantiefalls in der frisch gelesenen Tabelle, kleinste Pos zuerst: [{ i: Zeile, row: Werte }]
+  function caseIdx(t, fall) {
+    var iF = t.headers.indexOf('Fall-Nr'), iP = t.headers.indexOf('Pos');
+    return t.rows.map(function (row, i) { return { i: i, row: row, pos: Number(row[iP]) || 0 }; })
+      .filter(function (x) { return trimmed(x.row[iF]) === fall; }).sort(function (a, b) { return a.pos - b.pos; });
+  }
+  // Garantiefall: Ablauf in alle Zeilen des Falls, Kosten nur in die erste (die übrigen bleiben bzw. werden leer)
+  async function writeCaseCells(fall, map) {
+    var t = await tableData('tblGarantie'), rows = caseIdx(t, fall);
+    if (!rows.length) throw new Error('Garantiefall ' + fall + ' wurde im Büro-Excel nicht gefunden.');
+    for (var k = 0; k < rows.length; k++) {
+      var m = {};
+      Object.keys(map).forEach(function (c) {
+        if (k > 0 && CASE_COST.indexOf(c) >= 0) { if (hasVal(rows[k].row[t.headers.indexOf(c)])) m[c] = ''; }
+        else m[c] = map[c];
+      });
+      if (Object.keys(m).length) await writeRowAt('tblGarantie', t.headers, rows[k].i, m);
+    }
+  }
+  async function writeRowAt(table, H, idx, map) {
+    var id = await workbookId();
     var rng = await graph('GET', '/me/drive/items/' + id + '/workbook/tables/' + table + '/rows/itemAt(index=' + idx + ')/range');
     var m = /!\$?([A-Z]+)\$?(\d+)/.exec(String(rng.address || ''));
     if (!m) throw new Error('Zeile im Büro-Excel nicht gefunden.');
@@ -2411,16 +2485,19 @@ textarea.in { min-height: 64px; resize: vertical; }
     return trimmed(a) === trimmed(b);
   }
   async function reloadAfterWrite(nr, map, fall) {
-    function row() { return fall ? findCase(fall) : findOrder(nr); }
-    function fresh() { var x = row(); return !x || Object.keys(map).every(function (k) { return sameVal(fall ? gv(x, k) : ov(x, k), map[k]); }); }
+    function rows() { return fall ? caseRows(fall) : [findOrder(nr)].filter(Boolean); }
+    // Kosten eines Garantiefalls stehen nur in der ersten Zeile
+    function soll(k, i) { return i > 0 && CASE_COST.indexOf(k) >= 0 ? '' : map[k]; }
+    function fresh() {
+      return rows().every(function (x, i) { return Object.keys(map).every(function (k) { return sameVal(fall ? gv(x, k) : ov(x, k), soll(k, i)); }); });
+    }
     for (var k = 0; k < 3; k++) {
       await loadOrders();
       if (ord.err || fresh()) return;
       await new Promise(function (res) { setTimeout(res, 1500); });
     }
-    var x = row(), H = fall ? ord.GH : ord.H;
-    if (!x) return;
-    Object.keys(map).forEach(function (c) { var i = H.indexOf(c); if (i >= 0) x[i] = map[c]; });
+    var H = fall ? ord.GH : ord.H;
+    rows().forEach(function (x, n) { Object.keys(map).forEach(function (c) { var i = H.indexOf(c); if (i >= 0) x[i] = soll(c, n); }); });
     renderOrders(); if (ord.sel) renderDetail();
   }
   // fall gesetzt = Zellen des Garantiefalls (Blatt «Garantie») statt des Auftrags
@@ -2428,7 +2505,7 @@ textarea.in { min-height: 64px; resize: vertical; }
     busy = true;
     dialog('<h3>Wird gespeichert …</h3><p>Eintrag ins Büro-Excel</p>');
     try {
-      if (fall) await writeRowCells('tblGarantie', 'Fall-Nr', fall, map); else await writeOrderCells(nr, map);
+      if (fall) await writeCaseCells(fall, map); else await writeOrderCells(nr, map);
       await reloadAfterWrite(nr, map, fall);
       busy = false; closeDialog();
     } catch (e) {
@@ -2453,7 +2530,7 @@ textarea.in { min-height: 64px; resize: vertical; }
     var adresse = [strasse, [plz, ort].filter(Boolean).join(' ')].filter(Boolean).join(', ');
     var n = Number(ov(r, 'Anzahl Produkte')) || 0, notiz;
     if (g) notiz = ['Garantiefall ' + key, tel ? 'Tel. ' + tel : '',
-      [trimmed(gv(g, 'Bereich')), trimmed(gv(g, 'Produkt')), trimmed(gv(g, 'Schaden'))].filter(Boolean).join(', ')].filter(Boolean).join('\n');
+      caseRows(key).map(function (x) { return [trimmed(gv(x, 'Bereich')), trimmed(gv(x, 'Produkt')), trimmed(gv(x, 'Schaden'))].filter(Boolean).join(', '); }).join('\n')].filter(Boolean).join('\n');
     else notiz = ['Auftrag ' + nr, tel ? 'Tel. ' + tel : '', n ? prodTxt(n) : ''].filter(Boolean).join('\n');
     var ev = {
       subject: (g ? 'Garantie ' : 'Montage ') + (custName(r) || 'Auftrag ' + nr),
@@ -2487,12 +2564,15 @@ textarea.in { min-height: 64px; resize: vertical; }
       try { await graph('DELETE', '/me/events/' + encodeURIComponent(ids[i])); } catch (e) { if (e.status !== 404) throw e; }
     }
   }
-  // Montagetermin oder Garantie-Termin: zuerst ins Büro-Excel, danach in den Kalender
+  // Montagetermin oder Garantie-Termin: zuerst ins Büro-Excel, danach in den Kalender, zuletzt das Fenster zum Senden an den Kunden
   async function setTermin(nr, serial, fall) {
     busy = true;
     var map = mapOf(fall ? 'Termin geplant' : 'Montage geplant', serial);
+    // Stand schon ein anderer Termin da, heisst es im Text «hat sich geändert»
+    var alt = fall ? gv(findCase(fall) || [], 'Termin geplant') : ov(findOrder(nr) || [], 'Montage geplant');
+    var neu = { saved: true, changed: hasVal(alt) && hasVal(serial) && !sameVal(alt, serial) };
     dialog('<h3>Wird gespeichert …</h3><p>Büro-Excel und Kalender</p>');
-    try { if (fall) await writeRowCells('tblGarantie', 'Fall-Nr', fall, map); else await writeOrderCells(nr, map); }
+    try { if (fall) await writeCaseCells(fall, map); else await writeOrderCells(nr, map); }
     catch (e) {
       busy = false;
       dialog('<h3>Speichern nicht möglich</h3><div class="err-box">' + esc((e && e.message) || String(e)) + '</div><div class="acts"><button class="btn primary" data-act="close">OK</button></div>');
@@ -2502,17 +2582,51 @@ textarea.in { min-height: 64px; resize: vertical; }
     try { await syncCalendar(nr, serial, fall); } catch (e) { calErr = (e && e.message) || String(e); }
     await reloadAfterWrite(nr, map, fall);
     busy = false;
-    if (calErr) calErrorDialog(nr, serial, calErr, fall); else closeDialog();
+    if (calErr) calErrorDialog(nr, serial, calErr, fall, neu); else afterTermin(nr, serial, fall, neu);
   }
-  function calErrorDialog(nr, serial, msg, fall) {
+  function terminAhead(serial) { var d = fromSerial(serial), h = new Date(); h.setHours(0, 0, 0, 0); return !!d && d >= h; }
+  // Nach dem Speichern: bei einem bevorstehenden Termin das Fenster zum Senden, sonst schliessen (entfernt oder nachgetragen)
+  function afterTermin(nr, serial, fall, o) { if (terminAhead(serial)) terminSendDialog(nr, fall, o); else closeDialog(); }
+  // «Termin an Kunden senden»: WhatsApp oder E-Mail öffnet sich mit dem fertigen Text, gesendet wird dort von Hand.
+  // o.saved = gerade gespeichert, o.changed = ersetzt einen früheren Termin, o.noCal = Kalender konnte nicht angepasst werden
+  function terminSendDialog(nr, fall, o) {
+    var r = findOrder(nr), g = fall ? findCase(fall) : null; if (!r || (fall && !g)) { closeDialog(); return; }
+    var serial = g ? gv(g, 'Termin geplant') : ov(r, 'Montage geplant'), d = fromSerial(serial), zeit = timeOf(serial);
+    if (!d) { closeDialog(); return; }
+    var name = custName(r), tel = trimmed(ov(r, 'Telefon')), mail = trimmed(ov(r, 'E-Mail')), wa = waNumber(tel);
+    var adresse = [trimmed(ov(r, 'Strasse')), [trimmed(ov(r, 'PLZ')), trimmed(ov(r, 'Ort'))].filter(Boolean).join(' ')].filter(Boolean).join(', ');
+    var tag = ['Sonntag', 'Montag', 'Dienstag', 'Mittwoch', 'Donnerstag', 'Freitag', 'Samstag'][d.getDay()];
+    var was = g ? 'zu Ihrem Garantiefall' : 'für die Montage';
+    var txt = 'Grüezi' + (name ? ' ' + name : '') + '\n\n' +
+      (o.changed ? 'Ihr Termin ' + was + ' hat sich geändert, neu:' : 'Gerne bestätigen wir Ihnen den Termin ' + was + ':') + '\n\n' +
+      tag + ', ' + dateCH(d) + (zeit ? ', ' + zeit + ' Uhr' : '') + (adresse ? '\n' + adresse : '') + '\n\nFreundliche Grüsse\nFlyGuard';
+    var betreff = 'FlyGuard, Termin ' + was;
+    dialog('<h3>Termin an Kunden senden</h3>' +
+      (o.saved ? '<p>' + (o.noCal ? 'Der Termin ist im Büro-Excel gespeichert.' : 'Der Termin ist im Büro-Excel und im Kalender gespeichert.') + '</p>' : '') +
+      '<div class="msg">' + esc(txt) + '</div>' +
+      (wa || mail ? '' : '<p>Bei diesem Kunden ist keine Handynummer und keine E-Mail erfasst.</p>') +
+      '<div class="acts">' +
+      (wa ? '<a class="btn primary" href="' + esc('whatsapp://send?phone=' + wa + '&text=' + encodeURIComponent(txt)) + '" data-act="tSent">WhatsApp an ' + esc(telFmt(tel)) + '</a>' : '') +
+      (mail ? '<a class="btn' + (wa ? '' : ' primary') + '" href="' + esc('mailto:' + encodeURIComponent(mail).replace(/%40/g, '@') + '?subject=' + encodeURIComponent(betreff) + '&body=' + encodeURIComponent(txt.replace(/\n/g, '\r\n'))) +
+        '" data-act="tSent"><span class="cut">E-Mail an ' + esc(mail) + '</span></a>' : '') +
+      '<button class="btn" data-act="close">Fertig</button></div>');
+    // Haken vor den benutzten Weg setzen; das Fenster bleibt offen, falls beides gewünscht ist
+    dialogActions.tSent = function (a) {
+      if (a.dataset.sent) return;
+      a.dataset.sent = '1'; a.classList.remove('primary');
+      var t = a.querySelector('.cut') || a; t.textContent = '✓ ' + t.textContent;
+    };
+  }
+  function calErrorDialog(nr, serial, msg, fall, o) {
     dialog('<h3>Kalender nicht angepasst</h3><p>Der Termin ist im Büro-Excel ' + (hasVal(serial) ? 'gespeichert' : 'entfernt') + ', aber der Kalender konnte nicht angepasst werden.</p>' +
       '<div class="err-box">' + esc(msg) + '</div>' +
-      '<div class="acts"><button class="btn primary" data-act="calRetry">Nochmals versuchen</button><button class="btn" data-act="close">OK</button></div>');
+      '<div class="acts"><button class="btn primary" data-act="calRetry">Nochmals versuchen</button><button class="btn" data-act="calOk">' + (o && terminAhead(serial) ? 'Weiter ohne Kalender' : 'OK') + '</button></div>');
+    dialogActions.calOk = function () { if (o) afterTermin(nr, serial, fall, Object.assign({ noCal: true }, o)); else closeDialog(); };
     dialogActions.calRetry = async function () {
       if (busy) return;
       busy = true; dialog('<h3>Kalender …</h3><p>Wird angepasst.</p>');
-      try { await syncCalendar(nr, serial, fall); busy = false; closeDialog(); }
-      catch (e) { busy = false; calErrorDialog(nr, serial, (e && e.message) || String(e), fall); }
+      try { await syncCalendar(nr, serial, fall); busy = false; if (o) afterTermin(nr, serial, fall, o); else closeDialog(); }
+      catch (e) { busy = false; calErrorDialog(nr, serial, (e && e.message) || String(e), fall, o); }
     };
   }
 
@@ -2553,7 +2667,7 @@ textarea.in { min-height: 64px; resize: vertical; }
   }
   function costDialog(nr, fall) {
     var r = fall ? findCase(fall) : findOrder(nr); if (!r) return;
-    function cur(f) { var v = fall ? gv(r, f) : ov(r, f); return hasVal(v) ? String(round(Number(v), 2)) : ''; }
+    function cur(f) { var v = fall ? caseSum(r, f) : ov(r, f); return hasVal(v) ? String(round(Number(v), 2)) : ''; }
     function feld(id, label, f) {
       return '<div class="field"><label for="' + id + '">' + label + '</label><div class="unit chf"><input class="in" id="' + id + '" inputmode="decimal" autocomplete="off" placeholder="0.00" value="' +
         esc(cur(f)) + '"><span>CHF</span></div></div>';
@@ -2709,25 +2823,27 @@ textarea.in { min-height: 64px; resize: vertical; }
   }
 
   // ================= Garantiefall erfassen / ändern =================
-  // Ein Produkt pro Fall. Der Schaden kommt aus der Liste im Büro-Excel (Stammdaten), damit er sich auswerten lässt.
+  // Ein oder mehrere Produkte pro Fall, bei jedem ein eigener Schaden. Er kommt aus der Liste im Büro-Excel (Stammdaten), damit er sich auswerten lässt.
   // Fotos (freiwillig) landen im Auftragsordner unter «Garantie <Fall-Nr>», verkleinert auf höchstens 1600 Pixel.
   var ICON_CAM = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 8h3l2-2.5h6L17 8h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg>';
   function caseDialog(nr, fall) {
     var r = findOrder(nr); if (!r || !ord.hasG) return;
     var g = fall ? findCase(fall) : null; if (fall && !g) return;
     var pos = posOf(nr), files = [], capture = uid(), pending = {};
-    var curPos = g ? trimmed(gv(g, 'Pos')) : (pos.length === 1 ? trimmed(pv(pos[0], 'Pos')) : '');
-    var curSch = g ? trimmed(gv(g, 'Schaden')) : '', curBem = g ? trimmed(gv(g, 'Bemerkung')) : '';
+    var curSch = {}; // Pos → Schaden der angekreuzten Produkte
+    if (g) caseRows(fall).forEach(function (x) { curSch[trimmed(gv(x, 'Pos'))] = trimmed(gv(x, 'Schaden')); });
+    else if (pos.length === 1) curSch[trimmed(pv(pos[0], 'Pos'))] = '';
+    var curBem = g ? trimmed(gv(g, 'Bemerkung')) : '';
     var curDate = g ? fromSerial(gv(g, 'Gemeldet am')) : null;
-    var liste = ord.schaeden.slice(); if (curSch && liste.indexOf(curSch) < 0) liste.push(curSch);
     var opts = pos.map(function (p) {
       var n = trimmed(pv(p, 'Pos')), txt = n + '. ' + [trimmed(pv(p, 'Bereich')), trimmed(pv(p, 'Produkt'))].filter(Boolean).join(', ');
-      return '<label class="g-opt"><input type="radio" name="gPos" value="' + esc(n) + '"' + (n === curPos ? ' checked' : '') + '><span>' + esc(txt) + '</span></label>';
+      var on = Object.prototype.hasOwnProperty.call(curSch, n), sch = on ? curSch[n] : '', liste = ord.schaeden.slice(); if (sch && liste.indexOf(sch) < 0) liste.push(sch);
+      return '<div class="g-item' + (on ? ' on' : '') + '"><label class="g-opt"><input type="checkbox" name="gPos" value="' + esc(n) + '"' + (on ? ' checked' : '') + '><span>' + esc(txt) + '</span></label>' +
+        '<div class="g-sub"' + (on ? '' : ' hidden') + '><label class="g-lbl" for="gSch' + esc(n) + '">Was ist passiert?</label><select class="in" id="gSch' + esc(n) + '"><option value="">Bitte wählen</option>' +
+        liste.map(function (s) { return '<option' + (s === sch ? ' selected' : '') + '>' + esc(s) + '</option>'; }).join('') + '</select></div></div>';
     }).join('');
     dialog('<h3>' + (g ? 'Garantiefall ' + esc(fall) : 'Garantiefall erfassen') + '</h3>' +
-      '<div class="g-sec"><div class="g-lbl">Welches Produkt?</div><div class="g-opts" id="gPos">' + (opts || '<p>Zu diesem Auftrag gibt es keine Produkte im Blatt «Positionen».</p>') + '</div></div>' +
-      '<div class="field"><label for="gSch">Was ist passiert?</label><select class="in" id="gSch"><option value="">Bitte wählen</option>' +
-        liste.map(function (s) { return '<option' + (s === curSch ? ' selected' : '') + '>' + esc(s) + '</option>'; }).join('') + '</select></div>' +
+      '<div class="g-sec"><div class="g-lbl">Welche Produkte?</div><div class="g-opts" id="gPos">' + (opts || '<p>Zu diesem Auftrag gibt es keine Produkte im Blatt «Positionen».</p>') + '</div></div>' +
       '<div class="field"><label for="gBem">Bemerkung <i>(freiwillig)</i></label><textarea class="in" id="gBem" rows="2" placeholder="z. B. seit dem Sturm">' + esc(curBem) + '</textarea></div>' +
       '<div class="g-sec"><div class="g-lbl">Fotos <i>(freiwillig' + (g && trimmed(gv(g, 'Fotos-Link')) ? ', kommen zu den bisherigen' : '') + ')</i></div><div class="g-fotos" id="gFotos"></div>' +
         '<input class="vh" type="file" id="gFile" accept="image/*" multiple tabindex="-1" aria-hidden="true"></div>' +
@@ -2742,8 +2858,18 @@ textarea.in { min-height: 64px; resize: vertical; }
     thumbs();
     // Rote Markierung verschwindet, sobald das Feld ausgefüllt ist
     function okNow(el) { el.classList.remove('err'); $('gHint').textContent = ''; }
-    $('gPos').addEventListener('change', function () { okNow($('gPos')); });
-    $('gSch').addEventListener('change', function () { if (this.value) okNow(this); if (this.value !== 'Sonstiges') $('gBem').classList.remove('err'); });
+    $('gPos').addEventListener('change', function (ev) {
+      var el = ev.target;
+      if (el.name === 'gPos') {
+        var it = el.closest('.g-item'); it.classList.toggle('on', el.checked); it.querySelector('.g-sub').hidden = !el.checked;
+        okNow($('gPos'));
+      } else if (el.value) okNow(el);
+      if (!picked().some(function (x) { return x.sch.value === 'Sonstiges'; })) $('gBem').classList.remove('err');
+    });
+    // Angekreuzte Produkte mit ihrem Schaden-Feld
+    function picked() {
+      return Array.prototype.map.call($('gPos').querySelectorAll('input[name="gPos"]:checked'), function (c) { return { n: c.value, sch: c.closest('.g-item').querySelector('select') }; });
+    }
     $('gBem').addEventListener('input', function () { if (trimmed(this.value)) okNow(this); });
     $('gFile').addEventListener('change', function () {
       Array.prototype.forEach.call(this.files || [], function (f) { files.push({ file: f, url: URL.createObjectURL(f) }); });
@@ -2752,17 +2878,19 @@ textarea.in { min-height: 64px; resize: vertical; }
     dialogActions.gPick = function () { $('gFile').click(); };
     dialogActions.gRm = function (b) { var i = Number(b.dataset.i); if (files[i]) { URL.revokeObjectURL(files[i].url); files.splice(i, 1); } thumbs(); };
     dialogActions.gSave = function () {
-      var sel = $('dlg').querySelector('input[name="gPos"]:checked'), sch = $('gSch').value, bem = trimmed($('gBem').value), dv = $('gDate').value, msg = '';
-      $('gPos').classList.toggle('err', !sel); $('gSch').classList.toggle('err', !sch);
-      if (!sel) msg = 'Bitte das Produkt wählen.';
-      else if (!sch) msg = 'Bitte wählen, was passiert ist.';
-      else if (sch === 'Sonstiges' && !bem) { msg = 'Bei «Sonstiges» bitte in der Bemerkung kurz beschreiben, was passiert ist.'; $('gBem').classList.add('err'); }
+      var sel = picked(), bem = trimmed($('gBem').value), dv = $('gDate').value, msg = '';
+      $('gPos').classList.toggle('err', !sel.length); sel.forEach(function (x) { x.sch.classList.toggle('err', !x.sch.value); });
+      if (!sel.length) msg = 'Bitte mindestens ein Produkt wählen.';
+      else if (sel.some(function (x) { return !x.sch.value; })) msg = sel.length > 1 ? 'Bitte bei jedem Produkt wählen, was passiert ist.' : 'Bitte wählen, was passiert ist.';
+      else if (!bem && sel.some(function (x) { return x.sch.value === 'Sonstiges'; })) { msg = 'Bei «Sonstiges» bitte in der Bemerkung kurz beschreiben, was passiert ist.'; $('gBem').classList.add('err'); }
       else if (!dv) msg = 'Bitte das Datum wählen.';
       $('gHint').textContent = msg; if (msg) return;
-      var p = pos.filter(function (x) { return trimmed(pv(x, 'Pos')) === sel.value; })[0], d = dv.split('-');
-      var data = { 'Gemeldet am': excelDate(new Date(+d[0], +d[1] - 1, +d[2])), 'Pos': Number(sel.value), 'Bereich': p ? trimmed(pv(p, 'Bereich')) : '',
-        'Produkt': p ? trimmed(pv(p, 'Produkt')) : '', 'Schaden': sch, 'Bemerkung': bem };
-      saveCase(nr, fall, data, files.map(function (f) { return f.file; }), capture, pending);
+      var d = dv.split('-'), data = { 'Gemeldet am': excelDate(new Date(+d[0], +d[1] - 1, +d[2])), 'Bemerkung': bem };
+      var items = sel.map(function (s) {
+        var p = pos.filter(function (x) { return trimmed(pv(x, 'Pos')) === s.n; })[0];
+        return { 'Pos': Number(s.n), 'Bereich': p ? trimmed(pv(p, 'Bereich')) : '', 'Produkt': p ? trimmed(pv(p, 'Produkt')) : '', 'Schaden': s.sch.value };
+      }).sort(function (a, b) { return a.Pos - b.Pos; });
+      saveCase(nr, fall, data, items, files.map(function (f) { return f.file; }), capture, pending);
     };
   }
   // Foto verkleinern (JPEG, höchstens 1600 Pixel); klappt das nicht, wird das Original hochgeladen
@@ -2793,7 +2921,8 @@ textarea.in { min-height: 64px; resize: vertical; }
     return CONFIG.basePath + '/' + CONFIG.ordersFolder + '/' + folder;
   }
   // pending bleibt für «Nochmals versuchen» erhalten: gleiche Fall-Nr, schon hochgeladene Fotos nicht doppelt
-  async function saveCase(nr, fall, data, photos, capture, pending) {
+  // data = Angaben für den ganzen Fall, items = die Produkte (Pos, Bereich, Produkt, Schaden)
+  async function saveCase(nr, fall, data, items, photos, capture, pending) {
     if (busy) return; busy = true;
     var r = findOrder(nr);
     dialog('<h3>Wird gespeichert …</h3><p>' + (photos.length ? 'Fotos und ' : '') + 'Eintrag ins Büro-Excel</p>');
@@ -2833,21 +2962,56 @@ textarea.in { min-height: 64px; resize: vertical; }
       if (fall) {
         var upd = Object.assign({}, data);
         if (pending.folderUrl && !trimmed(gv(findCase(fall) || [], 'Fotos-Link'))) upd['Fotos-Link'] = pending.folderUrl;
-        await writeRowCells('tblGarantie', 'Fall-Nr', fall, upd);
+        await updateCase(t, fall, upd, items);
       } else {
         // Werte nach Spaltenname; Formelspalten (Name, Montagedatum, Garantie, Nächster Schritt …) füllt Excel selbst
         var rec = Object.assign({ 'Fall-Nr': key, 'Auftragsnr': nr, 'Fotos-Link': pending.folderUrl || '', 'Erfassungs-ID': capture }, data);
-        await addRows('tblGarantie', [H.map(function (h) { return Object.prototype.hasOwnProperty.call(rec, h) ? rec[h] : null; })]);
+        await addRows('tblGarantie', items.map(function (it) { return recRow(H, Object.assign({}, rec, it)); }));
       }
       await loadOrders();
-      busy = false; closeDialog();
+      // Steht der Termin schon im Kalender, die Produkte dort nachführen
+      var gc = fall ? findCase(fall) : null, tm = gc ? gv(gc, 'Termin geplant') : '', calErr = '';
+      if (CONFIG.calendar && gc && hasVal(tm) && !caseClosed(gc)) { try { await syncCalendar(nr, tm, fall); } catch (e) { calErr = (e && e.message) || String(e); } }
+      busy = false;
+      if (calErr) calErrorDialog(nr, tm, calErr, fall); else closeDialog();
     } catch (e) {
       busy = false;
       dialog('<h3>Speichern nicht möglich</h3><div class="err-box">' + esc((e && e.message) || String(e)) + '</div>' +
         '<p>Du kannst es nochmals versuchen; schon hochgeladene Fotos werden nicht doppelt gespeichert.</p>' +
         '<div class="acts"><button class="btn primary" data-act="gRetry">Nochmals versuchen</button><button class="btn" data-act="close">Abbrechen</button></div>');
-      dialogActions.gRetry = function () { saveCase(nr, fall, data, photos, capture, pending); };
+      dialogActions.gRetry = function () { saveCase(nr, fall, data, items, photos, capture, pending); };
     }
+  }
+  function recRow(H, rec) { return H.map(function (h) { return Object.prototype.hasOwnProperty.call(rec, h) ? rec[h] : null; }); }
+  // Fall ändern: bisherige Zeilen anpassen, für neue Produkte Zeilen anfügen, für abgewählte entfernen.
+  // Neue Zeilen übernehmen den Stand des Ablaufs; die Kosten bleiben als Ganzes in der ersten Zeile.
+  async function updateCase(t, fall, data, items) {
+    var H = t.headers, rows = caseIdx(t, fall);
+    if (!rows.length) throw new Error('Garantiefall ' + fall + ' wurde im Büro-Excel nicht gefunden.');
+    function cell(x, name) { var i = H.indexOf(name); return i < 0 ? '' : x.row[i]; }
+    var kosten = {};
+    CASE_COST.forEach(function (c) {
+      var v = rows.filter(function (x) { return hasVal(cell(x, c)); });
+      if (v.length) kosten[c] = round(v.reduce(function (s, x) { return s + (Number(cell(x, c)) || 0); }, 0), 2);
+    });
+    var gemeinsam = {};
+    ['Fall-Nr', 'Auftragsnr', 'Ersatz bestellt am', 'Ersatz eingetroffen am', 'Termin geplant', 'Erledigt am', 'Neue Offerte', 'Bemerkung Büro', 'Fotos-Link', 'Erfassungs-ID']
+      .forEach(function (c) { var v = cell(rows[0], c); if (hasVal(v)) gemeinsam[c] = v; });
+    var frei = rows.filter(function (x) { return !items.some(function (it) { return it.Pos === x.pos; }); }), dazu = [];
+    for (var k = 0; k < items.length; k++) {
+      var it = items[k], ziel = rows.filter(function (x) { return x.pos === it.Pos; })[0] || frei.shift(), geld = {};
+      Object.keys(kosten).forEach(function (c) { geld[c] = k === 0 ? kosten[c] : ''; });
+      if (ziel) await writeRowAt('tblGarantie', H, ziel.i, Object.assign({}, data, it, geld));
+      else dazu.push(recRow(H, Object.assign({}, gemeinsam, data, it, geld)));
+    }
+    if (dazu.length) await addRows('tblGarantie', dazu);
+    // Von unten nach oben entfernen, damit die Zeilennummern stimmen
+    frei.sort(function (a, b) { return b.i - a.i; });
+    for (var j = 0; j < frei.length; j++) await deleteRowAt('tblGarantie', frei[j].i);
+  }
+  async function deleteRowAt(table, idx) {
+    var id = await workbookId();
+    await graph('DELETE', '/me/drive/items/' + id + '/workbook/tables/' + table + '/rows/itemAt(index=' + idx + ')');
   }
   // Ausserhalb der Garantie: «Erfassen» mit den Kundendaten öffnen; die neue Auftragsnr wird beim Speichern beim Fall eingetragen
   function offerFromCase(nr, fall) {
@@ -2897,6 +3061,7 @@ textarea.in { min-height: 64px; resize: vertical; }
     else if (act === 'set') setFields(nr, mapOf(f, excelDate(new Date())), fall);
     else if (act === 'date') dateDialog(nr, f, b.dataset.label, '', false, b.dataset.time === '1', fall);
     else if (act === 'edit') dateDialog(nr, f, b.dataset.label, fall ? (gc ? gv(gc, f) : '') : (r ? ov(r, f) : ''), true, b.dataset.time === '1', fall);
+    else if (act === 'tSend') terminSendDialog(nr, fall, {});
     else if (act === 'gNew') caseDialog(nr, null);
     else if (act === 'gEdit') caseDialog(nr, fall);
     else if (act === 'gCost') costDialog(nr, fall);
