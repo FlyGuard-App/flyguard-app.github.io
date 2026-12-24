@@ -3756,7 +3756,7 @@ a.chg { text-decoration: none; }
       tuer: makeGrid(range(80, 200), range(200, 260), function (w, h) { return 500 + 37.5 * (w - 90) / 10 + 15 * (h - 210) / 10; })
     }
   };
-  var APP_VERSION = '24.12.2026 · 8e';
+  var APP_VERSION = '24.12.2026 · 8f';
   var KEY_STATE = 'flyguard-erfassung-v1', KEY_MASTER = 'flyguard-stammdaten-v2';
   // «lauf» (flache Laufschiene: 'Ja' / 'Nein' / '') hat kein Eingabefeld, sondern den Ja/Nein-Schalter
   // Tiefe wird seit 7h nicht mehr erfasst (alte Aufträge behalten ihre Tiefe im Excel)
@@ -5548,9 +5548,8 @@ a.chg { text-decoration: none; }
   function custName(r) { return [ov(r, 'Vorname'), ov(r, 'Nachname')].map(trimmed).filter(Boolean).join(' '); }
   function findOrder(nr) { return ord.rows.filter(function (r) { return trimmed(ov(r, 'Auftragsnr')) === nr; })[0]; }
   // Garantiefälle (Tabelle tblGarantie): Fall-Nr = Auftragsnr-G1, -G2 …; ein Fall kann mehrere Produkte haben, im Excel steht pro Produkt eine Zeile.
-  // Der Ablauf (Bestellt, Termin, Erledigt …) steht in jeder Zeile des Falls gleich, die Kosten nur in der ersten (kleinste Pos), damit nichts doppelt zählt.
+  // Der Ablauf (Bestellt, Termin, Erledigt …) steht in jeder Zeile des Falls gleich. Die Kosten rechnet Excel aus dem Blatt «Ausgaben», sie stehen nur in der ersten Zeile.
   function gv(r, name) { var i = ord.GH.indexOf(name); return i < 0 ? '' : r[i]; }
-  var CASE_COST = ['Kosten Einkauf CHF', 'Kosten Lieferung CHF'];
   function caseRows(fall) {
     return ord.gar.filter(function (g) { return trimmed(gv(g, 'Fall-Nr')) === fall; })
       .sort(function (a, b) { return (Number(gv(a, 'Pos')) || 0) - (Number(gv(b, 'Pos')) || 0); });
@@ -5781,14 +5780,14 @@ a.chg { text-decoration: none; }
       (dir ? '<a class="chg" href="' + esc(dir) + '" target="_blank" rel="noopener">Ordner öffnen</a>' : '') + '</div><div id="docsBox">' + docsHtml(nr) + '</div></div></section>';
     html += prodHtml;
 
-    // Kosten (nur Aufträge): Einkauf und Lieferung trägst du selbst ein, der Gewinn rechnet sich daraus
+    // Kosten (nur Aufträge): kommen aus dem Blatt «Ausgaben», Excel verteilt gemeinsame Lieferungen und rechnet den Gewinn
     if (!offerte || st === 'Angenommen') {
       var kE = ov(r, 'Kosten Einkauf CHF'), kL = ov(r, 'Kosten Lieferung CHF'), hatKosten = hasVal(kE) || hasVal(kL);
       var kosten = '<p class="fine">Noch keine Kosten eingetragen.</p><button class="btn small" data-ordact="cost">Kosten eintragen</button>';
       if (hatKosten) {
         var gewinn = round((Number(ov(r, 'Betrag CHF')) || 0) - (Number(kE) || 0) - (Number(kL) || 0), 2);
         kosten = '<div class="kv"><span>Einkauf</span><span class="v">' + (hasVal(kE) ? 'CHF ' + fmt2.format(Number(kE)) : '–') + '</span></div>' +
-          '<div class="kv"><span>Lieferung</span><span class="v">' + (hasVal(kL) ? 'CHF ' + fmt2.format(Number(kL)) : '–') + '</span></div>' +
+          '<div class="kv"><span>Lieferung, Zoll</span><span class="v">' + (hasVal(kL) ? 'CHF ' + fmt2.format(Number(kL)) : '–') + '</span></div>' +
           '<div class="kv total"><span>Gewinn</span><span class="v' + (gewinn < 0 ? ' neg' : '') + '">CHF ' + fmt2.format(gewinn) + '</span></div>';
       }
       html += '<section class="card"><div class="card-b d-cost"><div class="d-hrow"><h3 class="d-h">Kosten</h3>' +
@@ -5964,18 +5963,11 @@ a.chg { text-decoration: none; }
     return t.rows.map(function (row, i) { return { i: i, row: row, pos: Number(row[iP]) || 0 }; })
       .filter(function (x) { return trimmed(x.row[iF]) === fall; }).sort(function (a, b) { return a.pos - b.pos; });
   }
-  // Garantiefall: Ablauf in alle Zeilen des Falls, Kosten nur in die erste (die übrigen bleiben bzw. werden leer)
+  // Garantiefall: Ablauf in alle Zeilen des Falls
   async function writeCaseCells(fall, map) {
     var t = await tableData('tblGarantie'), rows = caseIdx(t, fall);
     if (!rows.length) throw new Error('Garantiefall ' + fall + ' wurde im Büro-Excel nicht gefunden.');
-    for (var k = 0; k < rows.length; k++) {
-      var m = {};
-      Object.keys(map).forEach(function (c) {
-        if (k > 0 && CASE_COST.indexOf(c) >= 0) { if (hasVal(rows[k].row[t.headers.indexOf(c)])) m[c] = ''; }
-        else m[c] = map[c];
-      });
-      if (Object.keys(m).length) await writeRowAt('tblGarantie', t.headers, rows[k].i, m);
-    }
+    for (var k = 0; k < rows.length; k++) await writeRowAt('tblGarantie', t.headers, rows[k].i, map);
   }
   async function writeRowAt(table, H, idx, map) {
     var id = await workbookId();
@@ -6008,10 +6000,8 @@ a.chg { text-decoration: none; }
   }
   async function reloadAfterWrite(nr, map, fall) {
     function rows() { return fall ? caseRows(fall) : [findOrder(nr)].filter(Boolean); }
-    // Kosten eines Garantiefalls stehen nur in der ersten Zeile
-    function soll(k, i) { return i > 0 && CASE_COST.indexOf(k) >= 0 ? '' : map[k]; }
     function fresh() {
-      return rows().every(function (x, i) { return Object.keys(map).every(function (k) { return sameVal(fall ? gv(x, k) : ov(x, k), soll(k, i)); }); });
+      return rows().every(function (x) { return Object.keys(map).every(function (k) { return sameVal(fall ? gv(x, k) : ov(x, k), map[k]); }); });
     }
     for (var k = 0; k < 3; k++) {
       await loadOrders();
@@ -6019,7 +6009,7 @@ a.chg { text-decoration: none; }
       await new Promise(function (res) { setTimeout(res, 1500); });
     }
     var H = fall ? ord.GH : ord.H;
-    rows().forEach(function (x, n) { Object.keys(map).forEach(function (c) { var i = H.indexOf(c); if (i >= 0) x[i] = soll(c, n); }); });
+    rows().forEach(function (x) { Object.keys(map).forEach(function (c) { var i = H.indexOf(c); if (i >= 0) x[i] = map[c]; }); });
     renderOrders(); if (ord.sel) renderDetail();
   }
   // fall gesetzt = Zellen des Garantiefalls (Blatt «Garantie») statt des Auftrags
@@ -6191,25 +6181,116 @@ a.chg { text-decoration: none; }
     if (!/^\d+(\.\d{1,2})?$/.test(s)) return { ok: false };
     return { ok: true, val: round(parseFloat(s), 2) };
   }
-  function costDialog(nr, fall) {
-    var r = fall ? findCase(fall) : findOrder(nr); if (!r) return;
-    function cur(f) { var v = fall ? caseSum(r, f) : ov(r, f); return hasVal(v) ? String(round(Number(v), 2)) : ''; }
-    function feld(id, label, f) {
-      return '<div class="field"><label for="' + id + '">' + label + '</label><div class="unit chf"><input class="in" id="' + id + '" inputmode="decimal" autocomplete="off" placeholder="0.00" value="' +
-        esc(cur(f)) + '"><span>CHF</span></div></div>';
+  // Kosten eines Auftrags oder Garantiefalls: Zeilen im Blatt «Ausgaben», in denen seine Nummer bei «Für Aufträge» steht.
+  // Stehen dort mehrere Nummern (eine Lieferung für drei Häuser), verteilt Excel den Betrag und füllt Einkauf und Lieferung im Auftrag selbst.
+  var KOSTEN_KAT = ['Ware', 'Lieferung', 'Einfuhrsteuer und Zoll', 'Montagematerial'], ZAHLART = ['Geschäftskonto', 'Privat', 'Bar'];
+  var KOSTEN_FELD = ['Bezahlt am', 'Kategorie', 'Beschreibung', 'Betrag CHF', 'Für Aufträge', 'Bezahlt mit', 'Beleg-Link', 'Erfassungs-ID'];
+  function nrListe(v) { return trimmed(v).split(/[\s,;+]+/).filter(Boolean); }
+  function kostenRec(H, row) { var o = {}; KOSTEN_FELD.forEach(function (k) { var i = H.indexOf(k); o[k] = i < 0 || row[i] == null ? '' : row[i]; }); return o; }
+  function gleicheKosten(a, b) { return KOSTEN_FELD.every(function (k) { return sameVal(a[k], b[k]); }); }
+  function kostenFehler(e, retry) {
+    dialog('<h3>Speichern nicht möglich</h3><div class="err-box">' + esc((e && e.message) || String(e)) + '</div><div class="acts">' +
+      '<button class="btn primary" data-act="kRetry">Nochmals versuchen</button><button class="btn" data-act="close">Abbrechen</button></div>');
+    dialogActions.kRetry = retry;
+  }
+  async function costDialog(nr, fall) {
+    if (busy) return;
+    var key = fall || nr, titel = fall ? 'Kosten Ersatz' : 'Kosten', t;
+    dialog('<h3>' + titel + '</h3><p>Wird geladen …</p>');
+    try { t = await tableData('tblAusgaben'); }
+    catch (e) {
+      dialog('<h3>' + titel + '</h3><div class="err-box">Blatt «Ausgaben» konnte nicht gelesen werden: ' + esc((e && e.message) || String(e)) + '</div><div class="acts"><button class="btn primary" data-act="close">OK</button></div>');
+      return;
     }
-    dialog((fall ? '<h3>Kosten Ersatz</h3><p>Garantiefall ' + esc(fall) + ', ' + esc(caseName(r) || 'Ohne Namen') + '. Diese Kosten werden im Dashboard vom Gewinn abgezogen.</p>'
-      : '<h3>Kosten</h3><p>Auftrag ' + esc(nr) + ', ' + esc(custName(r) || 'Ohne Namen') + ', Betrag CHF ' + fmt2.format(Number(ov(r, 'Betrag CHF')) || 0) + '</p>') +
-      '<div class="grid2">' + feld('kE', 'Einkauf', 'Kosten Einkauf CHF') + feld('kL', 'Lieferung', 'Kosten Lieferung CHF') + '</div>' +
-      (fall ? '' : '<p>Lieferung für mehrere Aufträge: ganzen Betrag bei einem Auftrag eintragen, bei den anderen 0, oder selbst aufteilen.</p>') +
+    if ($('dlgBg').hidden) return;   // inzwischen geschlossen
+    var recs = t.rows.map(function (r) { return kostenRec(t.headers, r); });
+    var letzte = recs.filter(function (x) { return trimmed(x['Bezahlt mit']); }).pop(), zahlart = letzte ? trimmed(letzte['Bezahlt mit']) : '';
+    var meine = recs.filter(function (x) { return nrListe(x['Für Aufträge']).indexOf(key) >= 0; });
+    if (!meine.length) { kostenForm(nr, fall, null, zahlart); return; }
+    dialog('<h3>' + titel + '</h3><div>' + meine.map(function (x, i) {
+      var n = nrListe(x['Für Aufträge']).length;
+      return '<div class="step-row"><span class="lbl">' + esc(trimmed(x.Kategorie) || 'Ohne Kategorie') + '<small>CHF ' + fmt2.format(Number(x['Betrag CHF']) || 0) +
+        (n > 1 ? ' für ' + n + ' Aufträge' : '') + (hasVal(x['Bezahlt am']) ? ', ' + serialText(x['Bezahlt am']) : '') + '</small></span><button class="chg" data-act="kEdit" data-i="' + i + '">ändern</button></div>';
+    }).join('') + '</div><div class="acts"><button class="btn primary" data-act="kNeu">Weitere Kosten eintragen</button><button class="btn" data-act="close">Schliessen</button></div>');
+    dialogActions.kNeu = function () { kostenForm(nr, fall, null, zahlart); };
+    dialogActions.kEdit = function (b) { kostenForm(nr, fall, meine[Number(b.dataset.i)], zahlart); };
+  }
+  // Aufträge und Garantiefälle, die zur gleichen Lieferung gehören könnten: bestellt, noch ohne Lieferkosten. Gleicher Bestelltag zuerst.
+  function kostenMoegliche(key, fall, gewaehlt) {
+    var ich = fall ? findCase(fall) : findOrder(key), tag = Math.floor(Number(fall ? gv(ich, 'Ersatz bestellt am') : ov(ich, 'Bestellt am')) || 0), out = [];
+    ord.rows.forEach(function (r) {
+      var n = trimmed(ov(r, 'Auftragsnr')), an = gewaehlt.indexOf(n) >= 0; if (!n || n === key) return;
+      if (an || (hasVal(ov(r, 'Bestellt am')) && !hasVal(ov(r, 'Bezahlt am')) && !hasVal(ov(r, 'Kosten Lieferung CHF')))) out.push({ n: n, an: an, txt: n + ', ' + (custName(r) || 'Ohne Namen'), tag: Math.floor(Number(ov(r, 'Bestellt am')) || 0) });
+    });
+    mainCases().forEach(function (g) {
+      var n = trimmed(gv(g, 'Fall-Nr')), an = gewaehlt.indexOf(n) >= 0; if (n === key) return;
+      if (an || (hasVal(gv(g, 'Ersatz bestellt am')) && !caseClosed(g) && !hasVal(caseSum(g, 'Kosten Lieferung CHF')))) out.push({ n: n, an: an, txt: n + ', Garantie ' + caseName(g), tag: Math.floor(Number(gv(g, 'Ersatz bestellt am')) || 0) });
+    });
+    return out.sort(function (a, b) { return (b.an - a.an) || ((b.tag === tag) - (a.tag === tag)) || (b.tag - a.tag); }).filter(function (x, i) { return x.an || i < 8; });
+  }
+  function kostenForm(nr, fall, rec, zahlart) {
+    var key = fall || nr, r = fall ? findCase(fall) : findOrder(nr); if (!r) return;
+    var dabei = rec ? nrListe(rec['Für Aufträge']) : [key], moeglich = kostenMoegliche(key, fall, dabei);
+    var kat = rec ? trimmed(rec.Kategorie) : 'Ware', kats = KOSTEN_KAT.slice(); if (kat && kats.indexOf(kat) < 0) kats.push(kat);
+    var zahl = rec ? trimmed(rec['Bezahlt mit']) : zahlart, am = (rec && fromSerial(rec['Bezahlt am'])) || new Date(), id = 'k' + Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
+    function opts(l, cur) { return l.map(function (x) { return '<option' + (x === cur ? ' selected' : '') + '>' + esc(x) + '</option>'; }).join(''); }
+    dialog('<h3>' + (rec ? 'Kosten ändern' : 'Kosten eintragen') + '</h3><p>' + (fall ? 'Garantiefall ' : 'Auftrag ') + esc(key) + ', ' + esc((fall ? caseName(r) : custName(r)) || 'Ohne Namen') + '</p>' +
+      '<div class="field"><label for="kKat">Wofür?</label><select class="in" id="kKat">' + opts(kats, kat) + '</select></div>' +
+      '<div class="grid2"><div class="field"><label for="kBetrag">Betrag</label><div class="unit chf"><input class="in" id="kBetrag" inputmode="decimal" autocomplete="off" placeholder="0.00" value="' +
+        (rec && hasVal(rec['Betrag CHF']) ? esc(Number(rec['Betrag CHF']).toFixed(2)) : '') + '"><span>CHF</span></div></div>' +
+        '<div class="field"><label for="kAm">Bezahlt am</label><input class="in" type="date" id="kAm" value="' + isoOf(am) + '"></div></div>' +
+      '<div class="field"><label for="kMit">Bezahlt mit</label><select class="in" id="kMit">' + (zahl ? '' : '<option value="">Bitte wählen</option>') + opts(ZAHLART, zahl) + '</select></div>' +
+      (moeglich.length ? '<div class="g-sec"><div class="g-lbl">Gilt der Betrag auch für andere Aufträge?</div><div class="g-opts" id="kAuch">' + moeglich.map(function (m) {
+        return '<div class="g-item' + (m.an ? ' on' : '') + '"><label class="g-opt"><input type="checkbox" name="kNr" value="' + esc(m.n) + '"' + (m.an ? ' checked' : '') + '><span>' + esc(m.txt) + '</span></label></div>';
+      }).join('') + '</div><p>Trag den ganzen Betrag ein, er wird auf die gewählten Aufträge verteilt.</p></div>' : '') +
       '<div class="hint" id="kHint"></div>' +
-      '<div class="acts"><button class="btn primary" data-act="costGo">Speichern</button><button class="btn" data-act="close">Abbrechen</button></div>');
-    dialogActions.costGo = function () {
-      var e = parseChf($('kE').value), l = parseChf($('kL').value);
-      $('kE').classList.toggle('err', !e.ok); $('kL').classList.toggle('err', !l.ok);
-      if (!e.ok || !l.ok) { $('kHint').textContent = 'Bitte nur Beträge eingeben, z. B. 245.50'; return; }
-      setFields(nr, { 'Kosten Einkauf CHF': e.val, 'Kosten Lieferung CHF': l.val }, fall);
+      '<div class="acts"><button class="btn primary" data-act="kGo">Speichern</button>' + (rec ? '<button class="btn" data-act="kDel">Eintrag löschen</button>' : '') + '<button class="btn" data-act="close">Abbrechen</button></div>');
+    if ($('kAuch')) $('kAuch').addEventListener('change', function (ev) { ev.target.closest('.g-item').classList.toggle('on', ev.target.checked); });
+    dialogActions.kGo = function () {
+      var b = parseChf($('kBetrag').value), d = $('kAm').value, m = $('kMit').value, okB = b.ok && b.val !== '' && b.val > 0;
+      $('kBetrag').classList.toggle('err', !okB); $('kAm').classList.toggle('err', !d); $('kMit').classList.toggle('err', !m);
+      if (!okB) { $('kHint').textContent = 'Bitte einen Betrag eingeben, z. B. 245.50'; return; }
+      if (!d) { $('kHint').textContent = 'Bitte das Zahlungsdatum wählen.'; return; }
+      if (!m) { $('kHint').textContent = 'Bitte wählen, womit du bezahlt hast.'; return; }
+      var p = d.split('-'), auch = moeglich.length ? Array.prototype.map.call($('kAuch').querySelectorAll('input:checked'), function (c) { return c.value; }) : [];
+      // Nummern, die hier nicht zur Auswahl stehen, bleiben erhalten; neue kommen hinten dazu
+      var wahl = moeglich.map(function (x) { return x.n; }), nrn = dabei.filter(function (n) { return wahl.indexOf(n) < 0 || auch.indexOf(n) >= 0; });
+      auch.forEach(function (n) { if (nrn.indexOf(n) < 0) nrn.push(n); });
+      saveKosten(nr, fall, rec, { 'Bezahlt am': excelDate(new Date(+p[0], +p[1] - 1, +p[2])), 'Kategorie': $('kKat').value, 'Betrag CHF': b.val, 'Für Aufträge': nrn.join(', '), 'Bezahlt mit': m,
+        'Beschreibung': rec ? rec.Beschreibung : '', 'Beleg-Link': rec ? rec['Beleg-Link'] : '', 'Erfassungs-ID': rec ? rec['Erfassungs-ID'] : id });
     };
+    dialogActions.kDel = async function () {
+      if (await saveKosten(nr, fall, rec, null)) toast('Eintrag gelöscht', function () { saveKosten(nr, fall, null, rec); });
+    };
+  }
+  // alt = bisherige Zeile (null = neu), neu = neue Werte (null = löschen)
+  async function saveKosten(nr, fall, alt, neu) {
+    if (busy) return false;
+    busy = true; dialog('<h3>Wird gespeichert …</h3><p>Eintrag ins Büro-Excel</p>');
+    try {
+      var t = await tableData('tblAusgaben'), H = t.headers, recs = t.rows.map(function (r) { return kostenRec(H, r); });
+      if (alt) {
+        var i = recs.findIndex(function (x) { return gleicheKosten(x, alt); });
+        // Beim zweiten Versuch kann die Änderung schon gespeichert sein
+        var schon = neu ? recs.some(function (x) { return gleicheKosten(x, neu); }) : i < 0;
+        if (i < 0 && !schon) throw new Error('Der Eintrag wurde inzwischen im Büro-Excel geändert. Bitte schliessen und neu öffnen.');
+        if (i >= 0) { if (neu) await writeRowAt('tblAusgaben', H, i, neu); else await deleteRowAt('tblAusgaben', i); }
+      } else if (!trimmed(neu['Erfassungs-ID']) || !recs.some(function (x) { return trimmed(x['Erfassungs-ID']) === trimmed(neu['Erfassungs-ID']); })) {
+        await addRows('tblAusgaben', [recRow(H, neu)]);
+      }
+      // Excel rechnet die Kosten im Auftrag neu: warten, bis sie angekommen sind
+      var rechnet = !alt || !neu || ['Kategorie', 'Betrag CHF', 'Für Aufträge'].some(function (k) { return !sameVal(alt[k], neu[k]); });
+      function stand() { var g = fall ? findCase(fall) : findOrder(nr); return ['Kosten Einkauf CHF', 'Kosten Lieferung CHF'].map(function (k) { return g ? String(fall ? caseSum(g, k) : ov(g, k)) : ''; }).join('|'); }
+      var vorher = stand();
+      for (var n = 0; n < 4; n++) {
+        await loadOrders();
+        if (ord.err || !rechnet || stand() !== vorher) break;
+        await new Promise(function (res) { setTimeout(res, 1200); });
+      }
+      busy = false; closeDialog(); return true;
+    } catch (e) {
+      busy = false; kostenFehler(e, function () { saveKosten(nr, fall, alt, neu); }); return false;
+    }
   }
   function rejectDialog(nr, editing) {
     var r = findOrder(nr), cur = r ? trimmed(ov(r, 'Ablehnungsgrund')) : '';
@@ -6523,25 +6604,19 @@ a.chg { text-decoration: none; }
   }
   function recRow(H, rec) { return H.map(function (h) { return Object.prototype.hasOwnProperty.call(rec, h) ? rec[h] : null; }); }
   // Fall ändern: bisherige Zeilen anpassen, für neue Produkte Zeilen anfügen, für abgewählte entfernen.
-  // Neue Zeilen übernehmen den Stand des Ablaufs; die Kosten bleiben als Ganzes in der ersten Zeile.
+  // Neue Zeilen übernehmen den Stand des Ablaufs; die Kosten rechnet Excel selbst.
   async function updateCase(t, fall, data, items) {
     var H = t.headers, rows = caseIdx(t, fall);
     if (!rows.length) throw new Error('Garantiefall ' + fall + ' wurde im Büro-Excel nicht gefunden.');
     function cell(x, name) { var i = H.indexOf(name); return i < 0 ? '' : x.row[i]; }
-    var kosten = {};
-    CASE_COST.forEach(function (c) {
-      var v = rows.filter(function (x) { return hasVal(cell(x, c)); });
-      if (v.length) kosten[c] = round(v.reduce(function (s, x) { return s + (Number(cell(x, c)) || 0); }, 0), 2);
-    });
     var gemeinsam = {};
     ['Fall-Nr', 'Auftragsnr', 'Ersatz bestellt am', 'Ersatz eingetroffen am', 'Termin geplant', 'Erledigt am', 'Neue Offerte', 'Bemerkung Büro', 'Fotos-Link', 'Erfassungs-ID']
       .forEach(function (c) { var v = cell(rows[0], c); if (hasVal(v)) gemeinsam[c] = v; });
     var frei = rows.filter(function (x) { return !items.some(function (it) { return it.Pos === x.pos; }); }), dazu = [];
     for (var k = 0; k < items.length; k++) {
-      var it = items[k], ziel = rows.filter(function (x) { return x.pos === it.Pos; })[0] || frei.shift(), geld = {};
-      Object.keys(kosten).forEach(function (c) { geld[c] = k === 0 ? kosten[c] : ''; });
-      if (ziel) await writeRowAt('tblGarantie', H, ziel.i, Object.assign({}, data, it, geld));
-      else dazu.push(recRow(H, Object.assign({}, gemeinsam, data, it, geld)));
+      var it = items[k], ziel = rows.filter(function (x) { return x.pos === it.Pos; })[0] || frei.shift();
+      if (ziel) await writeRowAt('tblGarantie', H, ziel.i, Object.assign({}, data, it));
+      else dazu.push(recRow(H, Object.assign({}, gemeinsam, data, it)));
     }
     if (dazu.length) await addRows('tblGarantie', dazu);
     // Von unten nach oben entfernen, damit die Zeilennummern stimmen
