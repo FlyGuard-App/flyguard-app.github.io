@@ -459,7 +459,7 @@ a.chg { text-decoration: none; }
       <div class="kv"><span>Produkte</span><span class="v" id="sCount">0</span></div>
       <div class="kv"><span>Gesamtfläche</span><span class="v" id="sArea">0.00 m²</span></div>
       <!-- Preisart: Liste (Preisraster), Pro m² (Gesamtfläche × Preis pro m² aus Excel) oder Vereinbart (mit dem Kunden ausgehandelt).
-           Die Dokumente zeigen keine Einzelpreise, nur den Gesamtbetrag (siehe EINZELPREISE_ZEIGEN). -->
+           Die Dokumente zeigen nur den Gesamtbetrag, ausser im Auftrag steht «Einzelpreise zeigen» auf Ja. -->
       <div class="field"><label id="preisLbl">Preis</label><div class="seg seg3" id="preisSeg" role="group" aria-labelledby="preisLbl"><button type="button" data-pa="liste" aria-pressed="true">Liste</button><button type="button" data-pa="m2" aria-pressed="false">Pro m²</button><button type="button" data-pa="vereinbart" aria-pressed="false">Vereinbart</button></div></div>
       <div class="field" id="sM2Field" hidden><label for="sM2">Preis pro m²</label><div class="unit chf"><input class="in" id="sM2" inputmode="decimal" autocomplete="off" enterkeyhint="done"><span>CHF</span></div></div>
       <div class="hint" id="hM2"></div>
@@ -3756,10 +3756,7 @@ a.chg { text-decoration: none; }
       tuer: makeGrid(range(80, 200), range(200, 260), function (w, h) { return 500 + 37.5 * (w - 90) / 10 + 15 * (h - 210) / 10; })
     }
   };
-  var APP_VERSION = '27.12.2026 · 8g';
-  // Dokumente für den Kunden (Offerte, Kaufvertrag, Auftragsbestätigung, Rechnung): false = bei jeder Preisart nur der Gesamtbetrag,
-  // true = bei Preisart «Liste» zusätzlich der Preis pro Produkt (so war es bis 8f). In der App und im Excel stehen die Einzelpreise immer.
-  var EINZELPREISE_ZEIGEN = false;
+  var APP_VERSION = '27.12.2026 · 8h';
   var KEY_STATE = 'flyguard-erfassung-v1', KEY_MASTER = 'flyguard-stammdaten-v2';
   // «lauf» (flache Laufschiene: 'Ja' / 'Nein' / '') hat kein Eingabefeld, sondern den Ja/Nein-Schalter
   // Tiefe wird seit 7h nicht mehr erfasst (alte Aufträge behalten ihre Tiefe im Excel)
@@ -4228,7 +4225,7 @@ a.chg { text-decoration: none; }
     });
   }
   // total = Gesamtpreis, list = Preis laut Liste, art = Preisart fürs Excel ('Liste', 'Pro m²', 'Vereinbart'),
-  // hide = Dokumente ohne Einzelpreise (nur Gesamtbetrag)
+  // hide = Preis pro m² oder vereinbart (nicht laut Liste)
   function totals() {
     var area = 0, total = 0, list = 0, ps = positions();
     ps.forEach(function (p) {
@@ -4707,8 +4704,8 @@ a.chg { text-decoration: none; }
       : isB ? 'Vielen Dank für Ihren Auftrag vom ' + o.dateText + '. Wir bestätigen Ihnen folgende Insektenschutz-Elemente nach Mass gemäss unserer Offerte vom ' + o.offerDate + ':'
       : 'Gerne offerieren wir Ihnen folgende Insektenschutz-Elemente nach Mass gemäss Aufmass vom ' + o.dateText + ':';
     var tableTop = lines(wrap(introText), L, y + 7) + 8;       // letzte Zeile + eine Leerzeile
-    // Keine Einzelpreise, nur der Gesamtbetrag unter der Tabelle (bei Pro m² und Vereinbart immer, bei Liste je nach EINZELPREISE_ZEIGEN)
-    var noPrices = !EINZELPREISE_ZEIGEN || !!(o.totals && o.totals.hide);
+    // Normal nur der Gesamtbetrag unter der Tabelle; mit Preis pro Produkt, wenn es für den Auftrag gewählt ist (siehe einzelDialog)
+    var noPrices = !(o.totals && o.totals.einzel);
     var body = o.positions.map(function (p) {
       var masse = fmt2.format(p.breite).replace(/\.00$/, '') + ' × ' + fmt2.format(p.hoehe).replace(/\.00$/, '') + (p.tiefe != null ? '\nTiefe ' + fmt2.format(p.tiefe).replace(/\.00$/, '') : '');
       // Produkt (mit flacher Laufschiene), Beschreibung, Gewebe und Farbe je auf eigener Zeile
@@ -5176,7 +5173,7 @@ a.chg { text-decoration: none; }
       var rec = {
         'Auftragsnr': p.orderNo, 'Jahr': p.year, 'LaufNr': p.laufNr, 'Erfasst am': serial, 'Verkaufsart': kind === 'direkt' ? 'Direktbestellung' : 'Offerte',
         'Vorname': trimmed(c.vorname), 'Nachname': trimmed(c.nachname), 'Strasse': trimmed(c.strasse), 'PLZ': trimmed(c.plz), 'Ort': trimmed(c.ort),
-        'Telefon': trimmed(c.telefon), 'E-Mail': trimmed(c.email), 'Anzahl Produkte': tt.count, 'Fläche m²': tt.area, 'Betrag CHF': tt.total, 'Listenpreis CHF': tt.list, 'Preisart': tt.art,
+        'Telefon': trimmed(c.telefon), 'E-Mail': trimmed(c.email), 'Anzahl Produkte': tt.count, 'Fläche m²': tt.area, 'Betrag CHF': tt.total, 'Listenpreis CHF': tt.list, 'Preisart': tt.art, 'Einzelpreise': 'Nein',
         'Dokument': docName, 'Dokument-Link': p.fileUrl, 'Ordner-Link': p.folderUrl,
         'Offertenstatus': kind === 'direkt' ? 'Keine Offerte – Direktbestellung' : 'Offen', 'Erfassungs-ID': state.captureId
       };
@@ -5226,7 +5223,7 @@ a.chg { text-decoration: none; }
     state.preisart = snap.preisart || (trimmed(state.vereinbart) ? 'vereinbart' : 'liste');
     state.m2Preis = snap.m2Preis == null ? null : snap.m2Preis;
     state.form = blankForm(); state.parked = park;
-    state.korrektur = { nr: fix.nr, kind: fix.kind, folderId: fix.folderId || null, folderUrl: fix.folderUrl || '', fileUrl: fix.fileUrl || '' };
+    state.korrektur = { nr: fix.nr, kind: fix.kind, folderId: fix.folderId || null, folderUrl: fix.folderUrl || '', fileUrl: fix.fileUrl || '', einzel: !!fix.einzel };
     closeDialog(); renderAll(true); showTab('erfassen');
   }
   function numTxt(v) { return hasVal(v) && isFinite(Number(v)) ? String(round(Number(v), 2)) : ''; }
@@ -5261,7 +5258,7 @@ a.chg { text-decoration: none; }
       // der Preis pro m², mit dem der Auftrag gerechnet wurde
       m2Preis: paKey === 'm2' ? pos.map(function (p) { return numTxt(pv(p, 'Preis pro m²')); }).filter(Boolean)[0] || null : null
     };
-    var fix = { nr: nr, kind: trimmed(ov(r, 'Verkaufsart')) === 'Offerte' ? 'offerte' : 'direkt', folderUrl: trimmed(ov(r, 'Ordner-Link')), fileUrl: trimmed(ov(r, 'Dokument-Link')) };
+    var fix = { nr: nr, kind: trimmed(ov(r, 'Verkaufsart')) === 'Offerte' ? 'offerte' : 'direkt', folderUrl: trimmed(ov(r, 'Ordner-Link')), fileUrl: trimmed(ov(r, 'Dokument-Link')), einzel: einzelJa(ov(r, 'Einzelpreise')) };
     var alt = JSON.stringify(state), lief = state.korrektur || state.garantieFall;
     ord.sel = null; $('ordDetail').hidden = true; $('ordListView').hidden = false;
     startFix(fix, snap); window.scrollTo(0, 0); parkToast(alt, lief);
@@ -5292,7 +5289,8 @@ a.chg { text-decoration: none; }
       if (why) { busy = false; fixBlockedDialog(why + ' Deine Eingabe bleibt erhalten.'); return; }
 
       step = 1; showSteps(1, '', FIX_STEPS);
-      var pos = positions(), tt = totals(), c = state.customer;
+      var pos = positions(), tt = totals(), c = state.customer, iE = H.indexOf('Einzelpreise');
+      tt.einzel = iE >= 0 && einzelJa(row[iE]);
       var pdf = await makePdf({ orderNo: k.nr, kind: kind, dateText: dateCH(now), validUntil: dateCH(addDays(now, firma().gueltigTage || 30)), customer: c, positions: pos, totals: tt,
         signature: k.signature || null, signPlace: trimmed(c.ort) });
       var docName = kind === 'direkt' ? 'Kaufvertrag' : 'Offerte';
@@ -5347,7 +5345,7 @@ a.chg { text-decoration: none; }
       busy = false;
       finished({ orderNo: k.nr, kind: kind, fileUrl: file.webUrl, folderUrl: folder.webUrl, name: [c.vorname, c.nachname].filter(Boolean).join(' '), phone: trimmed(c.telefon), mail: trimmed(c.email), totals: tt,
         title: docName + ' ' + k.nr + ' korrigiert',
-        fix: { nr: k.nr, kind: kind, folderId: folder.id, folderUrl: folder.webUrl, fileUrl: file.webUrl, snap: captureSnapshot() } });
+        fix: { nr: k.nr, kind: kind, folderId: folder.id, folderUrl: folder.webUrl, fileUrl: file.webUrl, einzel: tt.einzel, snap: captureSnapshot() } });
     } catch (e) {
       busy = false;
       if (e && e.errorCode === 'interaction_in_progress') return;
@@ -5471,7 +5469,7 @@ a.chg { text-decoration: none; }
     try {
       var now = new Date(), c = state.customer;
       blob = await makePdf({ orderNo: 'Entwurf', kind: kind, dateText: dateCH(now), validUntil: dateCH(addDays(now, firma().gueltigTage || 30)), customer: c,
-        positions: positions(), totals: totals(), signature: null, signPlace: trimmed(c.ort) });
+        positions: positions(), totals: Object.assign(totals(), { einzel: !!(state.korrektur && state.korrektur.einzel) }), signature: null, signPlace: trimmed(c.ort) });
     } catch (e) {
       dialog('<h3>PDF-Fehler</h3><div class="err-box">' + esc(e.message || String(e)) + '</div><div class="acts"><button class="btn primary" data-act="close">OK</button></div>');
       return;
@@ -5885,7 +5883,7 @@ a.chg { text-decoration: none; }
       if (kind === 'mahnung' && (!st || st > ms)) return null;
       var datei = new Date((f.fileSystemInfo && f.fileSystemInfo.lastModifiedDateTime) || f.lastModifiedDateTime);
       var date = (kind === 'offerte' || kind === 'direkt' ? fromSerial(ov(r, 'Erfasst am')) : kind === 'rechnung' ? fromSerial(ov(r, 'Rechnungsdatum')) : st && st === ms ? fromSerial(ov(r, 'Letzte Mahnung')) : null) || datei;
-      return { id: f.id, name: f.name, url: f.webUrl, kind: kind, stufe: st, label: (st ? st + '. ' : '') + m[1], date: date };
+      return { id: f.id, name: f.name, url: f.webUrl, kind: kind, stufe: st, label: (st ? st + '. ' : '') + m[1], date: date, datei: datei };
     }).filter(Boolean).sort(function (a, b) { return DOC_ORDER.indexOf(a.kind) - DOC_ORDER.indexOf(b.kind) || a.stufe - b.stufe; });
   }
   function docsHtml(nr) {
@@ -5896,7 +5894,85 @@ a.chg { text-decoration: none; }
     return '<div>' + list.map(function (x) {
       return '<div class="step-row"><span class="lbl">' + esc(x.label) + '<small>' + dateCH(x.date) + '</small></span><span class="lnks"><a class="chg" href="' + esc(x.url) + '" target="_blank" rel="noopener">öffnen</a>' +
         '<button class="chg" data-ordact="docSend" data-id="' + esc(x.id) + '">senden</button></span></div>';
-    }).join('') + '</div>';
+    }).join('') + einzelRow(nr) + '</div>';
+  }
+  // ---- Einzelpreise auf den Dokumenten ----
+  // Gilt pro Auftrag (Spalte «Einzelpreise» im Büro-Excel): Ja = Preis pro Produkt und Gesamtbetrag, Nein oder leer = nur Gesamtbetrag.
+  // Ändern geht nur über ein eigenes Fenster mit «Speichern», damit es nicht aus Versehen passiert.
+  var EINZEL_TXT = { Nein: 'Nein, nur Gesamtbetrag', Ja: 'Ja, mit Preis pro Produkt' };
+  function einzelJa(v) { return trimmed(v).toLowerCase() === 'ja'; }
+  function einzelRow(nr) {
+    if (ord.H.indexOf('Einzelpreise') < 0) return '';   // Spalte fehlt noch im Büro-Excel
+    return '<div class="step-row"><span class="lbl">Einzelpreise zeigen<small>' + EINZEL_TXT[einzelJa(ov(findOrder(nr), 'Einzelpreise')) ? 'Ja' : 'Nein'] + '</small></span>' +
+      '<button class="chg" data-ordact="einzel">ändern</button></div>';
+  }
+  function undText(l) { return l.length > 1 ? l.slice(0, -1).join(', ') + ' und ' + l[l.length - 1] : l[0] || ''; }
+  // Dokumente mit Produkttabelle, die neu erstellt werden. Der unterschriebene Kaufvertrag bleibt immer, wie er ist.
+  function einzelDocs(nr) { return docsOf(nr).filter(function (d) { return d.kind === 'offerte' || d.kind === 'bestaetigung' || d.kind === 'rechnung'; }); }
+  function einzelDialog(nr) {
+    var r = findOrder(nr); if (!r || busy) return;
+    var jetzt = einzelJa(ov(r, 'Einzelpreise')) ? 'Ja' : 'Nein', neu = einzelDocs(nr).map(function (d) { return d.label; });
+    var kv = docsOf(nr).some(function (d) { return d.kind === 'direkt'; });
+    dialog('<h3>Einzelpreise zeigen</h3><p>Auftrag ' + esc(nr) + ', ' + esc(custName(r) || 'Ohne Namen') + '</p>' +
+      '<div class="g-opts" id="eWahl">' + ['Nein', 'Ja'].map(function (v) {
+        return '<label class="g-opt"><input type="radio" name="eWahl" value="' + v + '"' + (v === jetzt ? ' checked' : '') + '><span>' + EINZEL_TXT[v] + '</span></label>';
+      }).join('') + '</div>' +
+      '<p>' + (neu.length ? 'Beim Speichern ' + (neu.length > 1 ? 'werden ' : 'wird die ') + esc(undText(neu)) + ' neu erstellt. Nummer, Datum und Gesamtbetrag bleiben gleich.' : 'Gilt für die Rechnung.') +
+        (kv ? ' Der unterschriebene Kaufvertrag bleibt unverändert.' : '') + '</p>' +
+      '<div class="acts"><button class="btn primary" data-act="eGo" id="eGo" disabled>Speichern</button><button class="btn" data-act="close">Abbrechen</button></div>');
+    function wahl() { return $('eWahl').querySelector('input:checked').value; }
+    $('eWahl').addEventListener('change', function () { $('eGo').disabled = wahl() === jetzt; });
+    dialogActions.eGo = function () { if (wahl() !== jetzt) saveEinzel(nr, wahl() === 'Ja'); };
+  }
+  async function saveEinzel(nr, ja) {
+    if (busy) return;
+    busy = true; dialog('<h3>Wird gespeichert …</h3><p>Die Dokumente werden neu erstellt.</p>');
+    try {
+      // Auftrag und Ordner frisch lesen, damit nichts Veraltetes gedruckt wird
+      await loadOrders(); if (ord.err) throw new Error(ord.err);
+      var r = findOrder(nr); if (!r) throw new Error('Auftrag ' + nr + ' wurde im Büro-Excel nicht gefunden.');
+      await loadDocs(nr); if (ord.docs[nr].err) throw new Error(ord.docs[nr].err);
+      var d = orderDocData(r, nr), docs = einzelDocs(nr), pdfs = [], map = { 'Einzelpreise': ja ? 'Ja' : 'Nein' };
+      var summe = round(d.pos.reduce(function (a, p) { return a + p.price; }, 0), 2);
+      if (ja && Math.abs(summe - d.totals.total) > 0.01) {
+        throw new Error('Die Preise der Produkte ergeben zusammen CHF ' + fmt2.format(summe) + ', der Auftrag hat aber CHF ' + fmt2.format(d.totals.total) + '. Bitte zuerst die Preise im Büro-Excel anpassen.');
+      }
+      d.totals.einzel = ja;
+      for (var i = 0; i < docs.length; i++) pdfs.push(await makePdf(einzelPdf(docs[i], r, nr, d)));
+      // Bricht etwas ab, steht im Zweifel «Ja»: so geht nie unbemerkt ein Dokument mit Einzelpreisen hinaus
+      if (ja) await writeOrderCells(nr, map);
+      for (var j = 0; j < docs.length; j++) {
+        await graph('PUT', '/me/drive/items/' + docs[j].id + '/content', pdfs[j], 'application/pdf');
+        // Das Datum der Auftragsbestätigung steht nur in der Datei: es bleibt das ursprüngliche
+        if (docs[j].kind === 'bestaetigung') {
+          var am = docs[j].datei.toISOString();
+          await graph('PATCH', '/me/drive/items/' + docs[j].id, { fileSystemInfo: { createdDateTime: am, lastModifiedDateTime: am } });
+        }
+      }
+      if (!ja) await writeOrderCells(nr, map);
+      ord.docs = {};
+      await reloadAfterWrite(nr, map);
+      busy = false; closeDialog();
+      toast(docs.length ? undText(docs.map(function (x) { return x.label; })) + (ja ? ' mit Einzelpreisen' : ' ohne Einzelpreise') + ' neu erstellt' : 'Gespeichert, gilt für die Rechnung');
+    } catch (e) {
+      busy = false;
+      if (e && e.errorCode === 'interaction_in_progress') return;
+      dialog('<h3>Nicht alles gespeichert</h3><div class="err-box">' + esc((e && e.message) || String(e)) + '</div><p>Bitte nochmals versuchen, bevor du ein Dokument sendest.</p>' +
+        '<div class="acts"><button class="btn primary" data-act="eRetry">Nochmals versuchen</button><button class="btn" data-act="close">Abbrechen</button></div>');
+      dialogActions.eRetry = function () { saveEinzel(nr, ja); };
+    }
+  }
+  // Gleiches Dokument wie beim ersten Mal: Daten aus dem Büro-Excel, Datum des bestehenden Dokuments
+  function einzelPdf(x, r, nr, d) {
+    var o = { kind: x.kind, orderNo: nr, dateText: dateCH(x.date), customer: d.cust, positions: d.pos, totals: d.totals };
+    if (x.kind === 'offerte') o.validUntil = dateCH(addDays(x.date, firma().gueltigTage || 30));
+    if (x.kind === 'bestaetigung') o.offerDate = serialText(ov(r, 'Erfasst am'));
+    if (x.kind === 'rechnung') {
+      o.pay = payInfo(); if (o.pay.err) throw new Error(o.pay.err);
+      o.dueDate = serialText(ov(r, 'Fällig am')) || dateCH(addDays(x.date, firma().zahlungsfrist || 30));
+      o.montageDate = serialText(ov(r, 'Montiert am'));
+    }
+    return o;
   }
   function renderDocs(nr) { var b = $('docsBox'); if (b && ord.sel === nr) b.innerHTML = docsHtml(nr); }
   async function docSend(nr, id) {
@@ -6358,10 +6434,7 @@ a.chg { text-decoration: none; }
     var folder = '';
     try { folder = decodeURIComponent(trimmed(ov(r, 'Ordner-Link')).split('/').pop()); } catch (e) { folder = ''; }
     if (!folder) folder = orderFolderPath(r).split('/').pop();
-    // Ohne Einzelpreise bei Preisart «Pro m²» und «Vereinbart»; ältere Aufträge ohne Preisart: wenn der Betrag vom Listenpreis abweicht
-    var pa = trimmed(ov(r, 'Preisart')), li = ov(r, 'Listenpreis CHF'), be = ov(r, 'Betrag CHF');
-    var hide = pa ? pa !== 'Liste' : (hasVal(li) && hasVal(be) && !sameVal(li, be));
-    return { pos: pos, cust: cust, person: person, folder: folder, totals: { total: total, count: pos.length, area: Number(ov(r, 'Fläche m²')) || 0, hide: hide } };
+    return { pos: pos, cust: cust, person: person, folder: folder, totals: { total: total, count: pos.length, area: Number(ov(r, 'Fläche m²')) || 0, einzel: einzelJa(ov(r, 'Einzelpreise')) } };
   }
   async function saveOrderPdf(folder, fileName, pdf) {
     ord.docs = {};
@@ -6683,6 +6756,7 @@ a.chg { text-decoration: none; }
     else if (act === 'custEdit') custDialog(nr);
     else if (act === 'docSend') docSend(nr, b.dataset.id);
     else if (act === 'docReload') { loadDocs(nr); }
+    else if (act === 'einzel') einzelDialog(nr);
     else if (act === 'reject') rejectDialog(nr, false);
     else if (act === 'offerEdit') rejectDialog(nr, true);
     else if (act === 'cost') costDialog(nr);
