@@ -188,6 +188,8 @@ textarea.in { min-height: 64px; resize: vertical; }
 .dlg { width: 100%; max-width: 420px; max-height: 100%; overflow-y: auto; background: var(--surface); border-radius: 20px; padding: 20px; display: flex; flex-direction: column; gap: 14px; box-shadow: var(--shadow); }
 .dlg h3 { margin: 0; font-family: var(--font-num); font-size: var(--t-titel); font-weight: 600; }
 .dlg p { margin: 0; color: var(--muted); font-size: var(--t-klein); }
+.d-inhalt { display: contents; }
+input[type="date"].in { height: 48px; }
 .dlg ul { margin: 0; padding-left: 20px; display: flex; flex-direction: column; gap: 4px; font-size: var(--t-text); }
 .dlg .acts { display: flex; flex-direction: column; gap: 8px; }
 .ok-mark { width: 48px; height: 48px; border-radius: 14px; display: grid; place-items: center; background: var(--accent-soft); color: var(--accent); }
@@ -3747,7 +3749,7 @@ a.chg { text-decoration: none; }
       { name: 'Plissee zweiflügelig', beschreibung: 'Mit Magnetverschluss', lauf: true }, { name: 'Plissee zweiflügelig, Mitte schliessend', beschreibung: 'Mit Magnetverschluss', lauf: true }],
     farben: ['Weiss', 'Anthrazit', 'Sonstige'],
     gewebe: ['Normal', 'Pollenschutz'],
-    firma: { firma: 'FlyGuard Arifi', strasse: 'Rebrainstrasse 17', plzOrt: '8106 Adlikon b. Regensdorf', telefon: '076 419 40 47', email: 'info@flyguard.ch', web: '', uid: 'CHE-225.710.567', gueltigTage: 30, zahlungsfrist: 30, garantieJahre: 2, mahnAbstand: 10, preisM2: 100,
+    firma: { firma: 'FlyGuard Arifi', strasse: 'Rebrainstrasse 17', plzOrt: '8106 Adlikon b. Regensdorf', telefon: '076 419 40 47', email: 'info@flyguard.ch', web: '', uid: 'CHE-225.710.567', gueltigTage: 30, zahlungsfrist: 30, garantieJahre: 2, mahnAbstand: 10, preisM2: 100, klebePreis: 32.95, klebeMeter: 9,
       // Bankangaben für den QR-Zahlteil kommen nur aus dem Büro-Excel (Blatt «Einstellungen»), nie aus dem Code
       iban: '', kontoinhaber: '', kontoStrasse: '', kontoPlzOrt: '' },
     regeln: { fenster: { abHoehe: 0, aufB: 20, aufH: 15, rund: 5 }, tuer: { abHoehe: 200, aufB: 37.5, aufH: 15, rund: 5 } },
@@ -3756,7 +3758,7 @@ a.chg { text-decoration: none; }
       tuer: makeGrid(range(80, 200), range(200, 260), function (w, h) { return 500 + 37.5 * (w - 90) / 10 + 15 * (h - 210) / 10; })
     }
   };
-  var APP_VERSION = '27.12.2026 · 8h';
+  var APP_VERSION = '27.12.2026 · 8i';
   var KEY_STATE = 'flyguard-erfassung-v1', KEY_MASTER = 'flyguard-stammdaten-v2';
   // «lauf» (flache Laufschiene: 'Ja' / 'Nein' / '') hat kein Eingabefeld, sondern den Ja/Nein-Schalter
   // Tiefe wird seit 7h nicht mehr erfasst (alte Aufträge behalten ihre Tiefe im Excel)
@@ -4509,6 +4511,7 @@ a.chg { text-decoration: none; }
         if (Number(map['zahlungsfrist tage']) > 0) fa.zahlungsfrist = Number(map['zahlungsfrist tage']);
         if (Number(map['garantie jahre']) > 0) fa.garantieJahre = Number(map['garantie jahre']);
         var m2 = parseAgreed(map['preis pro m² chf']); if (m2) fa.preisM2 = m2;
+        var kP = Number(map['klebeband packung chf']), kM = Number(map['klebeband packung meter']); if (kP > 0) fa.klebePreis = kP; if (kM > 0) fa.klebeMeter = kM;
       } catch (e) { /* Einstellungen fehlen: Standardwerte */ }
       master = { produkte: produkte, farben: farben, gewebe: gewebe, zimmer: zimmer, regeln: regeln, raster: raster, firma: fa, source: 'Excel', loadedAt: new Date().toLocaleString('de-CH', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }) };
       store(KEY_MASTER, master); fillSelects(); renderAll(true);
@@ -4966,8 +4969,8 @@ a.chg { text-decoration: none; }
       .map(function (t) { return t[0] === 'AGB' ? ['AGB', 'Es gelten die Allgemeinen Geschäftsbedingungen (' + agbRef + ').'] : t; });
   }
   // ---- Allgemeine Geschäftsbedingungen (letzte Seite jeder Offerte, jedes Kaufvertrags und jeder Auftragsbestätigung) ----
-  // Text vom Inhaber freigegeben am 14.11.2026. Bei jeder inhaltlichen Änderung AGB_STAND anpassen.
-  var AGB_STAND = '14.11.2026';
+  // Text vom Inhaber freigegeben am 14.11.2026, Punkt 6 (Kleben) ergänzt am 27.12.2026. Bei jeder inhaltlichen Änderung AGB_STAND anpassen.
+  var AGB_STAND = '27.12.2026';
   function agbSections() {
     var fi = firma(), mail = fi.email, frist = fi.zahlungsfrist || 30;
     var wer = [fi.firma, fi.strasse, fi.plzOrt, mail].filter(function (x) { return trimmed(x); }).join(', ');
@@ -4977,7 +4980,7 @@ a.chg { text-decoration: none; }
       ['3. Vertragsabschluss und Kundenbesuch', 'Der Vertrag kommt mit Ihrer Unterschrift auf dem Kaufvertrag oder mit Ihrer Annahme der Offerte zustande. Die Annahme bestätigen wir mit einer Auftragsbestätigung. Besuch und Vertragsverhandlungen erfolgen auf Ihren ausdrücklichen Wunsch. Ein Widerrufsrecht besteht deshalb nicht (Art. 40c OR).'],
       ['4. Rücktritt nach der Bestellung', 'Die Elemente werden nach Mass für Sie gefertigt. Bei einem Rücktritt nach Vertragsabschluss ersetzen Sie uns die geleistete Arbeit und den entstandenen Schaden, insbesondere bereits bestellte Elemente (Art. 377 OR).'],
       ['5. Lieferung und Montagetermin', 'Den Montagetermin vereinbaren wir mit Ihnen, sobald die Ware eingetroffen ist. Lieferzeiten sind Richtwerte. Bitte sagen Sie einen Termin mindestens 24 Stunden vorher ab. Bei späterer Absage oder wenn bei unserer Ankunft niemand da ist, berechnen wir CHF 50 Umtriebsentschädigung.'],
-      ['6. Montage', 'Bitte sorgen Sie für freien Zugang zu Fenstern und Türen. Je nach System werden die Elemente geklemmt oder am Fenster- oder Türrahmen festgeschraubt. Mit den dafür nötigen Bohrungen sind Sie einverstanden. In einer Mietwohnung holen Sie vorher die Zustimmung des Vermieters ein. Bitte weisen Sie uns auf verdeckte Leitungen, Alarmkontakte oder beschädigte Rahmen hin. Für Schäden und Mängel, die schon vor der Montage bestanden, haften wir nicht.'],
+      ['6. Montage', 'Bitte sorgen Sie für freien Zugang zu Fenstern und Türen. Je nach System werden die Elemente am Fenster- oder Türrahmen geklemmt, geklebt oder festgeschraubt. Mit dem Kleben und den nötigen Bohrungen sind Sie einverstanden. Beim Entfernen geklebter Elemente können Spuren am Rahmen zurückbleiben. In einer Mietwohnung holen Sie vorher die Zustimmung des Vermieters ein. Bitte weisen Sie uns auf verdeckte Leitungen, Alarmkontakte oder beschädigte Rahmen hin. Für Schäden und Mängel, die schon vor der Montage bestanden, haften wir nicht.'],
       ['7. Abnahme und Mängel', 'Bitte prüfen Sie die Elemente bei der Montage und melden Sie sichtbare Mängel sofort, später entdeckte innert 30 Tagen nach der Entdeckung. Wir beheben Mängel durch Reparatur oder Ersatz. Gelingt das nicht, gelten Ihre gesetzlichen Rechte. Ansprüche wegen Mängeln verjähren 2 Jahre nach der Montage.'],
       ['8. Garantie', 'Zusätzlich erhalten Sie ' + garantieText() + ' Garantie ab Montage. Ist ein Element in dieser Zeit defekt, ersetzen wir es kostenlos, inklusive Lieferung und Montage. Ausgenommen sind Schäden durch Gewalt, Tiere, Unwetter oder falsche Bedienung. Melden Sie einen Garantiefall bitte mit einem Foto an ' + mail + ' oder ' + fi.telefon + '.'],
       ['9. Haftung', 'Für Schäden, die wir bei Lieferung oder Montage verschulden, haften wir nach Gesetz. Für indirekte Schäden und Folgeschäden haften wir nur bei Absicht oder grober Fahrlässigkeit.'],
@@ -6263,7 +6266,19 @@ a.chg { text-decoration: none; }
   // Kosten eines Auftrags oder Garantiefalls: Zeilen im Blatt «Ausgaben», in denen seine Nummer bei «Für Aufträge» steht.
   // Stehen dort mehrere Nummern (eine Lieferung für drei Häuser), verteilt Excel den Betrag und füllt Einkauf und Lieferung im Auftrag selbst.
   var KOSTEN_KAT = ['Ware', 'Lieferung', 'Einfuhrsteuer und Zoll', 'Montagematerial'], ZAHLART = ['Geschäftskonto', 'Privat', 'Bar'];
-  var KOSTEN_FELD = ['Bezahlt am', 'Kategorie', 'Beschreibung', 'Betrag CHF', 'Für Aufträge', 'Bezahlt mit', 'Beleg-Link', 'Erfassungs-ID'];
+  // Klebeband: Verbrauch = 2 × (Breite + Höhe) aller Produkte. Eine Zeile trägt beides: «Betrag CHF» = bezahlte Packungen (zählt für die Buchhaltung, 0 = nichts gekauft),
+  // «Für Auftrag CHF» = Verbrauch (zählt für den Gewinn des Auftrags). Gekaufte minus gebrauchte Meter ergeben den Rest für den nächsten Auftrag.
+  var KLEBE = 'Montagematerial Klebeband', KLEBE_FELD = ['Für Auftrag CHF', 'Klebeband gekauft m', 'Klebeband gebraucht m'];
+  var KOSTEN_FELD = ['Bezahlt am', 'Kategorie', 'Beschreibung', 'Betrag CHF', 'Für Aufträge', 'Bezahlt mit', 'Beleg-Link', 'Erfassungs-ID'].concat(KLEBE_FELD);
+  function klebeVerbrauch(nr, fall) {
+    var ps = posOf(nr);
+    if (fall) { var nur = caseRows(fall).map(function (g) { return Number(gv(g, 'Pos')); }); ps = ps.filter(function (p) { return nur.indexOf(Number(pv(p, 'Pos'))) >= 0; }); }
+    var ok = ps.length > 0, cm = 0;
+    ps.forEach(function (p) { var b = Number(pv(p, 'Breite cm')), h = Number(pv(p, 'Höhe cm')); if (b > 0 && h > 0) cm += 2 * (b + h); else ok = false; });
+    return { ok: ok, n: ps.length, m: cm / 100 };
+  }
+  // Was im Auftrag zählt: beim Klebeband der Verbrauch, sonst der ganze Betrag
+  function kostenAnteil(x) { return hasVal(x['Für Auftrag CHF']) ? x['Für Auftrag CHF'] : x['Betrag CHF']; }
   function nrListe(v) { return trimmed(v).split(/[\s,;+]+/).filter(Boolean); }
   function kostenRec(H, row) { var o = {}; KOSTEN_FELD.forEach(function (k) { var i = H.indexOf(k); o[k] = i < 0 || row[i] == null ? '' : row[i]; }); return o; }
   function gleicheKosten(a, b) { return KOSTEN_FELD.every(function (k) { return sameVal(a[k], b[k]); }); }
@@ -6285,14 +6300,15 @@ a.chg { text-decoration: none; }
     var recs = t.rows.map(function (r) { return kostenRec(t.headers, r); });
     var letzte = recs.filter(function (x) { return trimmed(x['Bezahlt mit']); }).pop(), zahlart = letzte ? trimmed(letzte['Bezahlt mit']) : '';
     var meine = recs.filter(function (x) { return nrListe(x['Für Aufträge']).indexOf(key) >= 0; });
-    if (!meine.length) { kostenForm(nr, fall, null, zahlart); return; }
+    var info = { zahlart: zahlart, recs: recs, klebe: KLEBE_FELD.every(function (k) { return t.headers.indexOf(k) >= 0; }) };
+    if (!meine.length) { kostenForm(nr, fall, null, info); return; }
     dialog('<h3>' + titel + '</h3><div>' + meine.map(function (x, i) {
       var n = nrListe(x['Für Aufträge']).length;
-      return '<div class="step-row"><span class="lbl">' + esc(trimmed(x.Kategorie) || 'Ohne Kategorie') + '<small>CHF ' + fmt2.format(Number(x['Betrag CHF']) || 0) +
-        (n > 1 ? ' für ' + n + ' Aufträge' : '') + (hasVal(x['Bezahlt am']) ? ', ' + serialText(x['Bezahlt am']) : '') + '</small></span><button class="chg" data-act="kEdit" data-i="' + i + '">ändern</button></div>';
+      return '<div class="step-row"><span class="lbl">' + esc(trimmed(x.Kategorie) || 'Ohne Kategorie') + '<small>CHF ' + fmt2.format(Number(kostenAnteil(x)) || 0) +
+        (hasVal(x['Für Auftrag CHF']) && Number(x['Betrag CHF']) > 0 ? ', gekauft für CHF ' + fmt2.format(Number(x['Betrag CHF'])) : '') + (n > 1 ? ' für ' + n + ' Aufträge' : '') + (hasVal(x['Bezahlt am']) ? ', ' + serialText(x['Bezahlt am']) : '') + '</small></span><button class="chg" data-act="kEdit" data-i="' + i + '">ändern</button></div>';
     }).join('') + '</div><div class="acts"><button class="btn primary" data-act="kNeu">Weitere Kosten eintragen</button><button class="btn" data-act="close">Schliessen</button></div>');
-    dialogActions.kNeu = function () { kostenForm(nr, fall, null, zahlart); };
-    dialogActions.kEdit = function (b) { kostenForm(nr, fall, meine[Number(b.dataset.i)], zahlart); };
+    dialogActions.kNeu = function () { kostenForm(nr, fall, null, info); };
+    dialogActions.kEdit = function (b) { kostenForm(nr, fall, meine[Number(b.dataset.i)], info); };
   }
   // Aufträge und Garantiefälle, die zur gleichen Lieferung gehören könnten: bestellt, noch ohne Lieferkosten. Gleicher Bestelltag zuerst.
   function kostenMoegliche(key, fall, gewaehlt) {
@@ -6307,36 +6323,82 @@ a.chg { text-decoration: none; }
     });
     return out.sort(function (a, b) { return (b.an - a.an) || ((b.tag === tag) - (a.tag === tag)) || (b.tag - a.tag); }).filter(function (x, i) { return x.an || i < 8; });
   }
-  function kostenForm(nr, fall, rec, zahlart) {
+  function kostenForm(nr, fall, rec, info) {
     var key = fall || nr, r = fall ? findCase(fall) : findOrder(nr); if (!r) return;
-    var dabei = rec ? nrListe(rec['Für Aufträge']) : [key], moeglich = kostenMoegliche(key, fall, dabei);
-    var kat = rec ? trimmed(rec.Kategorie) : 'Ware', kats = KOSTEN_KAT.slice(); if (kat && kats.indexOf(kat) < 0) kats.push(kat);
-    var zahl = rec ? trimmed(rec['Bezahlt mit']) : zahlart, am = (rec && fromSerial(rec['Bezahlt am'])) || new Date(), id = 'k' + Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
+    var istKlebe = rec && trimmed(rec.Kategorie) === KLEBE, dabei = rec ? nrListe(rec['Für Aufträge']) : [key], moeglich = kostenMoegliche(key, fall, dabei);
+    var kat = rec ? trimmed(rec.Kategorie) : 'Ware', kats = KOSTEN_KAT.concat(info.klebe ? [KLEBE] : []); if (kat && kats.indexOf(kat) < 0) kats.push(kat);
+    var zahl = rec && trimmed(rec['Bezahlt mit']) || (rec && !istKlebe ? '' : info.zahlart), am = isoOf((rec && fromSerial(rec['Bezahlt am'])) || new Date()), id = 'k' + Date.now().toString(36) + Math.random().toString(36).slice(2, 7), kb = null;
     function opts(l, cur) { return l.map(function (x) { return '<option' + (x === cur ? ' selected' : '') + '>' + esc(x) + '</option>'; }).join(''); }
+    function betragFeld(label, wert) { return '<div class="field"><label for="kBetrag">' + label + '</label><div class="unit chf"><input class="in" id="kBetrag" inputmode="decimal" autocomplete="off" placeholder="0.00" value="' + (hasVal(wert) ? esc(Number(wert).toFixed(2)) : '') + '"><span>CHF</span></div></div>'; }
+    function amFeld() { return '<div class="field"><label for="kAm">Bezahlt am</label><input class="in" type="date" id="kAm" value="' + am + '"></div>'; }
+    function mitFeld() { return '<div class="field"><label for="kMit">Bezahlt mit</label><select class="in" id="kMit">' + (zahl ? '' : '<option value="">Bitte wählen</option>') + opts(ZAHLART, zahl) + '</select></div>'; }
     dialog('<h3>' + (rec ? 'Kosten ändern' : 'Kosten eintragen') + '</h3><p>' + (fall ? 'Garantiefall ' : 'Auftrag ') + esc(key) + ', ' + esc((fall ? caseName(r) : custName(r)) || 'Ohne Namen') + '</p>' +
-      '<div class="field"><label for="kKat">Wofür?</label><select class="in" id="kKat">' + opts(kats, kat) + '</select></div>' +
-      '<div class="grid2"><div class="field"><label for="kBetrag">Betrag</label><div class="unit chf"><input class="in" id="kBetrag" inputmode="decimal" autocomplete="off" placeholder="0.00" value="' +
-        (rec && hasVal(rec['Betrag CHF']) ? esc(Number(rec['Betrag CHF']).toFixed(2)) : '') + '"><span>CHF</span></div></div>' +
-        '<div class="field"><label for="kAm">Bezahlt am</label><input class="in" type="date" id="kAm" value="' + isoOf(am) + '"></div></div>' +
-      '<div class="field"><label for="kMit">Bezahlt mit</label><select class="in" id="kMit">' + (zahl ? '' : '<option value="">Bitte wählen</option>') + opts(ZAHLART, zahl) + '</select></div>' +
-      (moeglich.length ? '<div class="g-sec"><div class="g-lbl">Gilt der Betrag auch für andere Aufträge?</div><div class="g-opts" id="kAuch">' + moeglich.map(function (m) {
-        return '<div class="g-item' + (m.an ? ' on' : '') + '"><label class="g-opt"><input type="checkbox" name="kNr" value="' + esc(m.n) + '"' + (m.an ? ' checked' : '') + '><span>' + esc(m.txt) + '</span></label></div>';
-      }).join('') + '</div><p>Trag den ganzen Betrag ein, er wird auf die gewählten Aufträge verteilt.</p></div>' : '') +
+      '<div class="field"><label for="kKat">Wofür?</label><select class="in" id="kKat">' + opts(kats, kat) + '</select></div><div id="kTeil" class="d-inhalt"></div>' +
       '<div class="hint" id="kHint"></div>' +
       '<div class="acts"><button class="btn primary" data-act="kGo">Speichern</button>' + (rec ? '<button class="btn" data-act="kDel">Eintrag löschen</button>' : '') + '<button class="btn" data-act="close">Abbrechen</button></div>');
-    if ($('kAuch')) $('kAuch').addEventListener('change', function (ev) { ev.target.closest('.g-item').classList.toggle('on', ev.target.checked); });
+    function teilNormal() {
+      kb = null;
+      $('kTeil').innerHTML = '<div class="grid2">' + betragFeld('Betrag', rec && !istKlebe ? rec['Betrag CHF'] : '') + amFeld() + '</div>' + mitFeld() +
+        (moeglich.length ? '<div class="g-sec"><div class="g-lbl">Gilt der Betrag auch für andere Aufträge?</div><div class="g-opts" id="kAuch">' + moeglich.map(function (m) {
+          return '<div class="g-item' + (m.an ? ' on' : '') + '"><label class="g-opt"><input type="checkbox" name="kNr" value="' + esc(m.n) + '"' + (m.an ? ' checked' : '') + '><span>' + esc(m.txt) + '</span></label></div>';
+        }).join('') + '</div><p>Trag den ganzen Betrag ein, er wird auf die gewählten Aufträge verteilt.</p></div>' : '');
+      if ($('kAuch')) $('kAuch').addEventListener('change', function (ev) { ev.target.closest('.g-item').classList.toggle('on', ev.target.checked); });
+    }
+    function teilKlebe() {
+      var f = firma(), pack = Number(f.klebePreis) || DEFAULTS.firma.klebePreis, je = Number(f.klebeMeter) || DEFAULTS.firma.klebeMeter, v = klebeVerbrauch(nr, fall), m = round(v.m, 2);
+      // Beim Ändern gilt der damalige Preis weiter, solange die Masse gleich sind
+      var alt = istKlebe && sameVal(rec['Klebeband gebraucht m'], m), summe = alt ? Number(rec['Für Auftrag CHF']) : round(v.m * pack / je, 2);
+      var rest = 0; info.recs.forEach(function (x) { if (x !== rec) rest += (Number(x['Klebeband gekauft m']) || 0) - (Number(x['Klebeband gebraucht m']) || 0); }); rest = Math.max(0, round(rest, 2));
+      var anz = istKlebe ? Math.round((Number(rec['Klebeband gekauft m']) || 0) / je) : Math.max(0, Math.ceil(round((m - rest) / je, 6)));
+      kb = { ok: v.ok, m: m, summe: summe, je: je };
+      if (!v.ok) { $('kTeil').innerHTML = '<p>Bei diesem Auftrag fehlen Breite oder Höhe, darum lässt sich das Klebeband nicht berechnen.</p>'; return; }
+      function kv(l, w, t) { return '<div class="kv' + (t ? ' total' : '') + '"><span>' + l + '</span><span class="v">' + w + '</span></div>'; }
+      $('kTeil').innerHTML = '<div>' + kv(v.n === 1 ? '1 Produkt, ringsum' : v.n + ' Produkte, ringsum', fmt2.format(m) + ' m') + kv('Preis pro Meter', 'CHF ' + fmt2.format(alt && m ? summe / m : pack / je)) +
+        kv('Kosten für den Auftrag', 'CHF ' + fmt2.format(summe), true) + '</div>' +
+        '<div class="grid2"><div class="field"><label for="kPack">Packungen gekauft</label><div class="unit"><input class="in" id="kPack" inputmode="numeric" autocomplete="off" value="' + anz + '"><span>à ' + esc(String(je)) + ' m</span></div></div>' +
+        betragFeld('Bezahlt', istKlebe ? rec['Betrag CHF'] : round(anz * pack, 2)) + '</div><div class="grid2" id="kZahl">' + amFeld() + mitFeld() + '</div>' +
+        '<p>' + (rest > 0 ? 'Vom letzten Kauf sind noch ' + fmt2.format(rest) + ' m übrig. ' : '') + 'Nichts gekauft? Dann 0 eintragen.</p>';
+      function zeig(neu) {
+        var n = packungen(); if (neu && n != null) $('kBetrag').value = (n * pack).toFixed(2);
+        $('kZahl').hidden = n === 0; $('kBetrag').disabled = n === 0;
+      }
+      $('kPack').addEventListener('input', function () { zeig(true); }); zeig(false);
+    }
+    function packungen() { var t = trimmed($('kPack').value); return /^\d{1,3}$/.test(t) ? Number(t) : null; }
+    function teil() { if ($('kKat').value === KLEBE) teilKlebe(); else teilNormal(); }
+    $('kKat').addEventListener('change', function () {
+      // Datum und Zahlungsart bleiben beim Wechsel stehen. Ist das Klebeband schon eingetragen, öffnet sich dieser Eintrag, damit es nicht doppelt zählt
+      if ($('kAm') && $('kAm').value) am = $('kAm').value; if ($('kMit') && $('kMit').value) zahl = $('kMit').value; $('kHint').textContent = '';
+      if ($('kKat').value === KLEBE) {
+        var da = info.recs.filter(function (x) { return x !== rec && trimmed(x.Kategorie) === KLEBE && nrListe(x['Für Aufträge']).indexOf(key) >= 0; })[0];
+        if (da) { kostenForm(nr, fall, da, info); return; }
+      }
+      teil();
+    });
+    teil();
     dialogActions.kGo = function () {
-      var b = parseChf($('kBetrag').value), d = $('kAm').value, m = $('kMit').value, okB = b.ok && b.val !== '' && b.val > 0;
-      $('kBetrag').classList.toggle('err', !okB); $('kAm').classList.toggle('err', !d); $('kMit').classList.toggle('err', !m);
+      if (kb && !kb.ok) { $('kHint').textContent = 'Bitte bei «Wofür?» «Montagematerial» wählen und den Betrag selbst eintragen.'; return; }
+      var n = kb ? packungen() : null, frei = kb && n === 0;
+      if (kb) { $('kPack').classList.toggle('err', n == null); if (n == null) { $('kHint').textContent = 'Bitte die Anzahl Packungen eingeben, z. B. 5, oder 0.'; return; } }
+      var b = frei ? { ok: true, val: 0 } : parseChf($('kBetrag').value), d = $('kAm').value, m = frei ? '' : $('kMit').value, okB = frei || (b.ok && b.val !== '' && b.val > 0);
+      $('kBetrag').classList.toggle('err', !okB); $('kAm').classList.toggle('err', !d); $('kMit').classList.toggle('err', !frei && !m);
       if (!okB) { $('kHint').textContent = 'Bitte einen Betrag eingeben, z. B. 245.50'; return; }
       if (!d) { $('kHint').textContent = 'Bitte das Zahlungsdatum wählen.'; return; }
-      if (!m) { $('kHint').textContent = 'Bitte wählen, womit du bezahlt hast.'; return; }
-      var p = d.split('-'), auch = moeglich.length ? Array.prototype.map.call($('kAuch').querySelectorAll('input:checked'), function (c) { return c.value; }) : [];
-      // Nummern, die hier nicht zur Auswahl stehen, bleiben erhalten; neue kommen hinten dazu
-      var wahl = moeglich.map(function (x) { return x.n; }), nrn = dabei.filter(function (n) { return wahl.indexOf(n) < 0 || auch.indexOf(n) >= 0; });
-      auch.forEach(function (n) { if (nrn.indexOf(n) < 0) nrn.push(n); });
-      saveKosten(nr, fall, rec, { 'Bezahlt am': excelDate(new Date(+p[0], +p[1] - 1, +p[2])), 'Kategorie': $('kKat').value, 'Betrag CHF': b.val, 'Für Aufträge': nrn.join(', '), 'Bezahlt mit': m,
-        'Beschreibung': rec ? rec.Beschreibung : '', 'Beleg-Link': rec ? rec['Beleg-Link'] : '', 'Erfassungs-ID': rec ? rec['Erfassungs-ID'] : id });
+      if (!frei && !m) { $('kHint').textContent = 'Bitte wählen, womit du bezahlt hast.'; return; }
+      var p = d.split('-'), neu = { 'Bezahlt am': excelDate(new Date(+p[0], +p[1] - 1, +p[2])), 'Kategorie': $('kKat').value, 'Betrag CHF': b.val, 'Bezahlt mit': m,
+        'Beleg-Link': rec ? rec['Beleg-Link'] : '', 'Erfassungs-ID': rec ? rec['Erfassungs-ID'] : id };
+      if (kb) {
+        neu['Für Aufträge'] = key; neu['Für Auftrag CHF'] = kb.summe; neu['Klebeband gekauft m'] = round(n * kb.je, 2); neu['Klebeband gebraucht m'] = kb.m;
+        neu.Beschreibung = fmt2.format(kb.m) + ' m gebraucht, ' + (n === 0 ? 'nichts gekauft' : n === 1 ? '1 Packung gekauft' : n + ' Packungen gekauft');
+      } else {
+        var auch = moeglich.length ? Array.prototype.map.call($('kAuch').querySelectorAll('input:checked'), function (c) { return c.value; }) : [];
+        // Nummern, die hier nicht zur Auswahl stehen, bleiben erhalten; neue kommen hinten dazu
+        var wahl = moeglich.map(function (x) { return x.n; }), nrn = dabei.filter(function (x) { return wahl.indexOf(x) < 0 || auch.indexOf(x) >= 0; });
+        auch.forEach(function (x) { if (nrn.indexOf(x) < 0) nrn.push(x); });
+        neu['Für Aufträge'] = nrn.join(', '); neu.Beschreibung = rec && !istKlebe ? rec.Beschreibung : '';
+        if (info.klebe) KLEBE_FELD.forEach(function (k) { neu[k] = ''; });
+      }
+      saveKosten(nr, fall, rec, neu);
     };
     dialogActions.kDel = async function () {
       if (await saveKosten(nr, fall, rec, null)) toast('Eintrag gelöscht', function () { saveKosten(nr, fall, null, rec); });
@@ -6358,7 +6420,7 @@ a.chg { text-decoration: none; }
         await addRows('tblAusgaben', [recRow(H, neu)]);
       }
       // Excel rechnet die Kosten im Auftrag neu: warten, bis sie angekommen sind
-      var rechnet = !alt || !neu || ['Kategorie', 'Betrag CHF', 'Für Aufträge'].some(function (k) { return !sameVal(alt[k], neu[k]); });
+      var rechnet = !alt || !neu || ['Kategorie', 'Für Aufträge'].some(function (k) { return !sameVal(alt[k], neu[k]); }) || !sameVal(kostenAnteil(alt), kostenAnteil(neu));
       function stand() { var g = fall ? findCase(fall) : findOrder(nr); return ['Kosten Einkauf CHF', 'Kosten Lieferung CHF'].map(function (k) { return g ? String(fall ? caseSum(g, k) : ov(g, k)) : ''; }).join('|'); }
       var vorher = stand();
       for (var n = 0; n < 4; n++) {
