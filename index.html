@@ -459,7 +459,7 @@ a.chg { text-decoration: none; }
       <div class="kv"><span>Produkte</span><span class="v" id="sCount">0</span></div>
       <div class="kv"><span>Gesamtfläche</span><span class="v" id="sArea">0.00 m²</span></div>
       <!-- Preisart: Liste (Preisraster), Pro m² (Gesamtfläche × Preis pro m² aus Excel) oder Vereinbart (mit dem Kunden ausgehandelt).
-           Bei Pro m² und Vereinbart zeigen die Dokumente keine Einzelpreise, nur den Gesamtbetrag. -->
+           Die Dokumente zeigen keine Einzelpreise, nur den Gesamtbetrag (siehe EINZELPREISE_ZEIGEN). -->
       <div class="field"><label id="preisLbl">Preis</label><div class="seg seg3" id="preisSeg" role="group" aria-labelledby="preisLbl"><button type="button" data-pa="liste" aria-pressed="true">Liste</button><button type="button" data-pa="m2" aria-pressed="false">Pro m²</button><button type="button" data-pa="vereinbart" aria-pressed="false">Vereinbart</button></div></div>
       <div class="field" id="sM2Field" hidden><label for="sM2">Preis pro m²</label><div class="unit chf"><input class="in" id="sM2" inputmode="decimal" autocomplete="off" enterkeyhint="done"><span>CHF</span></div></div>
       <div class="hint" id="hM2"></div>
@@ -3756,7 +3756,10 @@ a.chg { text-decoration: none; }
       tuer: makeGrid(range(80, 200), range(200, 260), function (w, h) { return 500 + 37.5 * (w - 90) / 10 + 15 * (h - 210) / 10; })
     }
   };
-  var APP_VERSION = '24.12.2026 · 8f';
+  var APP_VERSION = '27.12.2026 · 8g';
+  // Dokumente für den Kunden (Offerte, Kaufvertrag, Auftragsbestätigung, Rechnung): false = bei jeder Preisart nur der Gesamtbetrag,
+  // true = bei Preisart «Liste» zusätzlich der Preis pro Produkt (so war es bis 8f). In der App und im Excel stehen die Einzelpreise immer.
+  var EINZELPREISE_ZEIGEN = false;
   var KEY_STATE = 'flyguard-erfassung-v1', KEY_MASTER = 'flyguard-stammdaten-v2';
   // «lauf» (flache Laufschiene: 'Ja' / 'Nein' / '') hat kein Eingabefeld, sondern den Ja/Nein-Schalter
   // Tiefe wird seit 7h nicht mehr erfasst (alte Aufträge behalten ihre Tiefe im Excel)
@@ -4704,8 +4707,8 @@ a.chg { text-decoration: none; }
       : isB ? 'Vielen Dank für Ihren Auftrag vom ' + o.dateText + '. Wir bestätigen Ihnen folgende Insektenschutz-Elemente nach Mass gemäss unserer Offerte vom ' + o.offerDate + ':'
       : 'Gerne offerieren wir Ihnen folgende Insektenschutz-Elemente nach Mass gemäss Aufmass vom ' + o.dateText + ':';
     var tableTop = lines(wrap(introText), L, y + 7) + 8;       // letzte Zeile + eine Leerzeile
-    // Pro m² und Vereinbart: keine Einzelpreise, nur der Gesamtbetrag unter der Tabelle
-    var noPrices = !!(o.totals && o.totals.hide);
+    // Keine Einzelpreise, nur der Gesamtbetrag unter der Tabelle (bei Pro m² und Vereinbart immer, bei Liste je nach EINZELPREISE_ZEIGEN)
+    var noPrices = !EINZELPREISE_ZEIGEN || !!(o.totals && o.totals.hide);
     var body = o.positions.map(function (p) {
       var masse = fmt2.format(p.breite).replace(/\.00$/, '') + ' × ' + fmt2.format(p.hoehe).replace(/\.00$/, '') + (p.tiefe != null ? '\nTiefe ' + fmt2.format(p.tiefe).replace(/\.00$/, '') : '');
       // Produkt (mit flacher Laufschiene), Beschreibung, Gewebe und Farbe je auf eigener Zeile
