@@ -240,6 +240,7 @@ input[type="date"].in { height: 48px; }
 .ord .nr { flex: none; white-space: nowrap; }
 .ord .amt { flex: none; margin-left: auto; padding-left: 12px; white-space: nowrap; font-variant-numeric: tabular-nums; }
 .ord .sub { font-size: var(--t-klein); color: var(--muted); }
+.ord .sub.w { color: var(--warn); }
 .empty { text-align: center; color: var(--muted); font-size: var(--t-klein); padding: 28px 12px; }
 
 /* Auftrag ansehen */
@@ -277,6 +278,7 @@ input[type="date"].in { height: 48px; }
 .step-row .dot svg { width: 14px; height: 14px; }
 .step-row .lbl { flex: 1; min-width: 0; font-size: var(--t-text); }
 .step-row .lbl small { display: block; color: var(--muted); font-size: var(--t-klein); }
+.step-row .lbl small.w { color: var(--warn); font-weight: 400; }
 .step-row .btn { flex: none; min-height: var(--h-klein); font-size: var(--t-klein); padding: 0 12px; }
 .step-row .chg, .d-hrow .chg { border: 0; background: none; color: var(--accent); font: inherit; font-size: var(--t-klein); font-weight: 600; cursor: pointer; padding: 6px; }
 .d-hrow { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
@@ -3760,7 +3762,7 @@ a.chg { text-decoration: none; }
       tuer: makeGrid(range(80, 200), range(200, 260), function (w, h) { return 500 + 37.5 * (w - 90) / 10 + 15 * (h - 210) / 10; })
     }
   };
-  var APP_VERSION = '27.12.2026 · 8j';
+  var APP_VERSION = '29.12.2026 · 8k';
   var KEY_STATE = 'flyguard-erfassung-v1', KEY_MASTER = 'flyguard-stammdaten-v2';
   // «lauf» (flache Laufschiene: 'Ja' / 'Nein' / '') hat kein Eingabefeld, sondern den Ja/Nein-Schalter
   // Tiefe wird seit 7h nicht mehr erfasst (alte Aufträge behalten ihre Tiefe im Excel)
@@ -4842,7 +4844,8 @@ a.chg { text-decoration: none; }
       var endT = drawCols('Vertragsbedingungen', function (ref) { return contractTerms(o.totals.total, ref); }, y + LH + SEC, 2 + SIG_MIN + LBL);
       var sy = Math.min(endT + 2 + SIG_MAX, BOT - LBL), sigH = sy - endT - 2;
       txt(INK, F, 'normal', FZ);
-      doc.text([o.signPlace, o.dateText].filter(Boolean).join(', '), L, sy - 1.5);
+      // signDate = Tag der Unterschrift, wenn sie später kommt; ohneSig = Unterschrift fehlt noch, die Felder bleiben leer
+      if (!o.ohneSig) doc.text([o.signPlace, o.signDate || o.dateText].filter(Boolean).join(', '), L, sy - 1.5);
       if (o.signature) {
         var ip = doc.getImageProperties(o.signature), sw = 52, sh = sw * ip.height / ip.width;
         if (sh > sigH) { sh = sigH; sw = sh * ip.width / ip.height; }
@@ -5044,8 +5047,9 @@ a.chg { text-decoration: none; }
     size();
     return { clear: function () { size(); canvas.dispatchEvent(new Event('signchange')); }, isEmpty: function () { return !drawn; }, png: function () { return canvas.toDataURL('image/png'); } };
   }
-  function signDialog(t) {
-    var c = state.customer, name = [c.vorname, c.nachname].filter(Boolean).join(' ') || 'Kunde';
+  // o = Unterschrift später im Auftrag holen: { name, go(png) }; ohne o wird die Erfassung bzw. Korrektur gespeichert
+  function signDialog(t, o) {
+    var c = state.customer, name = (o ? o.name : [c.vorname, c.nachname].filter(Boolean).join(' ')) || 'Kunde';
     var terms = contractTerms(t.total).map(function (x) { return '<li><b>' + esc(x[0]) + ':</b> ' + esc(x[1]) + '</li>'; }).join('');
     dialog('<div class="dlg-top"><h3>Kaufvertrag unterschreiben</h3>' +
       '<div class="doc"><span><b>' + esc(name) + '</b></span><span>' + prodTxt(t.count) + ', Total <b>CHF ' + fmt2.format(t.total) + '</b></span></div>' +
@@ -5053,11 +5057,13 @@ a.chg { text-decoration: none; }
       '<div class="dlg-fix"><p>Unterschrift ' + esc(name) + '</p>' +
       '<canvas id="signPad" class="sign-pad" aria-label="Unterschriftsfeld"></canvas>' +
       '<div class="acts"><button class="btn primary" data-act="signGo" id="signGo" disabled>Unterschreiben und speichern</button>' +
+      (o ? '' : '<button class="btn" data-act="signOhne">Ohne Unterschrift speichern</button>') +
       '<div class="half"><button class="btn" data-act="signClear">Feld leeren</button><button class="btn" data-act="close">Abbrechen</button></div></div></div>', 'split');
     var pad = initPad($('signPad'));
     $('signPad').addEventListener('signchange', function () { $('signGo').disabled = pad.isEmpty(); });
     dialogActions.signClear = function () { pad.clear(); };
-    dialogActions.signGo = function () { if (pad.isEmpty()) return; var png = pad.png(); runSave('direkt', png); };
+    dialogActions.signGo = function () { if (pad.isEmpty()) return; var png = pad.png(); if (o) o.go(png); else runSave('direkt', png); };
+    dialogActions.signOhne = function () { runSave('direkt', null, true); };
   }
 
   // ---- Eigene Unterschrift (FlyGuard): einmal zeichnen, liegt in OneDrive und zusätzlich auf dem Gerät ----
@@ -5158,8 +5164,9 @@ a.chg { text-decoration: none; }
     return JSON.parse(JSON.stringify({ customer: state.customer, elements: state.elements, preisart: preisart(), vereinbart: state.vereinbart || '', m2Preis: state.m2Preis }));
   }
 
-  async function runSave(kind, signature) {
-    if (state.korrektur) return runCorrection(kind, signature);
+  // ohne = Kaufvertrag bewusst ohne Unterschrift speichern (sie kommt später)
+  async function runSave(kind, signature, ohne) {
+    if (state.korrektur) return runCorrection(kind, signature, ohne);
     if (busy) return; busy = true;
     dialogActions.retry = function () { runSave(kind); };
     var step = 0;
@@ -5167,7 +5174,8 @@ a.chg { text-decoration: none; }
       showSteps(0);
       var now = state.pending && state.pending.dateIso ? new Date(state.pending.dateIso) : new Date();
       var p = state.pending && state.pending.kind === kind ? state.pending : { kind: kind, dateIso: now.toISOString() };
-      if (signature) p.signature = signature;   // bleibt für einen erneuten Versuch erhalten
+      if (signature || ohne) p.signature = signature || null;   // bleibt für einen erneuten Versuch erhalten
+      var fehlt = kind === 'direkt' && !p.signature;
       // Auftragstabelle nach Spaltennamen lesen (Reihenfolge im Excel darf sich ändern)
       var ta = await tableData('tblAuftraege'), H = ta.headers, rows = ta.rows;
       function cv(r, name) { var i = H.indexOf(name); return i < 0 ? '' : r[i]; }
@@ -5176,6 +5184,7 @@ a.chg { text-decoration: none; }
         busy = false; finished({ orderNo: cv(existing, 'Auftragsnr'), kind: kind, fileUrl: cv(existing, 'Dokument-Link'), folderUrl: cv(existing, 'Ordner-Link'), already: true });
         return;
       }
+      if (fehlt) sigSpalte(H);
       if (!p.orderNo) {
         var year = now.getFullYear(), max = 0;
         rows.forEach(function (r) { if (Number(cv(r, 'Jahr')) === year && Number(cv(r, 'LaufNr')) > max) max = Number(cv(r, 'LaufNr')); });
@@ -5186,7 +5195,7 @@ a.chg { text-decoration: none; }
       step = 1; showSteps(1);
       var pos = positions(), tt = totals(), c = state.customer;
       var order = { orderNo: p.orderNo, kind: kind, dateText: dateCH(now), validUntil: dateCH(addDays(now, firma().gueltigTage || 30)), customer: c, positions: pos, totals: tt,
-        signature: p.signature || null, signPlace: trimmed(c.ort) };
+        signature: p.signature || null, ohneSig: fehlt, signPlace: trimmed(c.ort) };
       var pdf = await makePdf(order);
       var docName = kind === 'direkt' ? 'Kaufvertrag' : 'Offerte';
       var person = safeName([c.nachname, c.vorname].filter(Boolean).join(' ')) || 'Kunde';
@@ -5216,6 +5225,7 @@ a.chg { text-decoration: none; }
         'Dokument': docName, 'Dokument-Link': p.fileUrl, 'Ordner-Link': p.folderUrl,
         'Offertenstatus': kind === 'direkt' ? 'Keine Offerte – Direktbestellung' : 'Offen', 'Erfassungs-ID': state.captureId
       };
+      if (kind === 'direkt') rec[SIG_COL] = fehlt ? SIG_FEHLT : serial;
       var orderRow = H.map(function (h) { return Object.prototype.hasOwnProperty.call(rec, h) ? rec[h] : null; });
       // Positionen ebenfalls nach Spaltenname
       var PH = await tableHeaders('tblPositionen');
@@ -5230,8 +5240,8 @@ a.chg { text-decoration: none; }
       }
       lastPdf = { blob: pdf, name: fileName };
       busy = false;
-      finished({ orderNo: p.orderNo, kind: kind, fileUrl: p.fileUrl, folderUrl: p.folderUrl, name: [c.vorname, c.nachname].filter(Boolean).join(' '), phone: trimmed(c.telefon), mail: trimmed(c.email), totals: tt, note: trimmed(gNote),
-        fix: { nr: p.orderNo, kind: kind, folderId: p.folderId, folderUrl: p.folderUrl, fileUrl: p.fileUrl, snap: captureSnapshot() } });
+      finished({ orderNo: p.orderNo, kind: kind, fileUrl: p.fileUrl, folderUrl: p.folderUrl, name: [c.vorname, c.nachname].filter(Boolean).join(' '), phone: trimmed(c.telefon), mail: trimmed(c.email), totals: tt, note: trimmed((fehlt ? SIG_NOTE : '') + gNote),
+        fix: { nr: p.orderNo, kind: kind, unsig: fehlt, folderId: p.folderId, folderUrl: p.folderUrl, fileUrl: p.fileUrl, snap: captureSnapshot() } });
     } catch (e) {
       busy = false;
       if (e && e.errorCode === 'interaction_in_progress') return;
@@ -5262,7 +5272,7 @@ a.chg { text-decoration: none; }
     state.preisart = snap.preisart || (trimmed(state.vereinbart) ? 'vereinbart' : 'liste');
     state.m2Preis = snap.m2Preis == null ? null : snap.m2Preis;
     state.form = blankForm(); state.parked = park;
-    state.korrektur = { nr: fix.nr, kind: fix.kind, folderId: fix.folderId || null, folderUrl: fix.folderUrl || '', fileUrl: fix.fileUrl || '', einzel: !!fix.einzel };
+    state.korrektur = { nr: fix.nr, kind: fix.kind, folderId: fix.folderId || null, folderUrl: fix.folderUrl || '', fileUrl: fix.fileUrl || '', einzel: !!fix.einzel, unsig: !!fix.unsig };
     closeDialog(); renderAll(true); showTab('erfassen');
   }
   function numTxt(v) { return hasVal(v) && isFinite(Number(v)) ? String(round(Number(v), 2)) : ''; }
@@ -5297,7 +5307,7 @@ a.chg { text-decoration: none; }
       // der Preis pro m², mit dem der Auftrag gerechnet wurde
       m2Preis: paKey === 'm2' ? pos.map(function (p) { return numTxt(pv(p, 'Preis pro m²')); }).filter(Boolean)[0] || null : null
     };
-    var fix = { nr: nr, kind: trimmed(ov(r, 'Verkaufsart')) === 'Offerte' ? 'offerte' : 'direkt', folderUrl: trimmed(ov(r, 'Ordner-Link')), fileUrl: trimmed(ov(r, 'Dokument-Link')), einzel: einzelJa(ov(r, 'Einzelpreise')) };
+    var fix = { nr: nr, kind: trimmed(ov(r, 'Verkaufsart')) === 'Offerte' ? 'offerte' : 'direkt', folderUrl: trimmed(ov(r, 'Ordner-Link')), fileUrl: trimmed(ov(r, 'Dokument-Link')), einzel: einzelJa(ov(r, 'Einzelpreise')), unsig: sigFehlt(r) };
     var alt = JSON.stringify(state), lief = state.korrektur || state.garantieFall;
     ord.sel = null; $('ordDetail').hidden = true; $('ordListView').hidden = false;
     startFix(fix, snap); window.scrollTo(0, 0); parkToast(alt, lief);
@@ -5309,14 +5319,15 @@ a.chg { text-decoration: none; }
     if (name) { try { return await graph('GET', '/me/drive/root:/' + encPath(CONFIG.basePath + '/' + CONFIG.ordersFolder + '/' + name)); } catch (e) { if (e.status !== 404) throw e; } }
     return null;
   }
-  async function runCorrection(kind, signature) {
+  async function runCorrection(kind, signature, ohne) {
     if (busy) return; busy = true;
     var k = state.korrektur;
     dialogActions.retry = function () { runSave(kind); };
     var step = 0;
     try {
       if (kind !== k.kind) throw new Error('Falsche Dokumentart für diese Korrektur.');
-      if (signature) k.signature = signature;   // bleibt für einen erneuten Versuch erhalten
+      if (signature || ohne) k.signature = signature || null;   // bleibt für einen erneuten Versuch erhalten
+      var fehlt = kind === 'direkt' && !k.signature;
       if (!k.dateIso) k.dateIso = new Date().toISOString();
       state.korrektur = k; save();
       var now = new Date(k.dateIso);
@@ -5326,6 +5337,7 @@ a.chg { text-decoration: none; }
       if (!row) throw new Error('Auftrag ' + k.nr + ' wurde im Büro-Excel nicht gefunden.');
       var why = fixBlock(function (n) { var i = H.indexOf(n); return i < 0 ? '' : row[i]; });
       if (why) { busy = false; fixBlockedDialog(why + ' Deine Eingabe bleibt erhalten.'); return; }
+      if (fehlt) sigSpalte(H);
       await ladeAnzahlungen(H);
       var anz = anzOf(k.nr);
       if (anzSumme(anz) > totals().total + 0.004) throw new Error('Der neue Gesamtbetrag ist kleiner als die Anzahlung von CHF ' + fmt2.format(anzSumme(anz)) + '. Bitte zuerst im Auftrag die Anzahlung ändern.');
@@ -5334,7 +5346,7 @@ a.chg { text-decoration: none; }
       var pos = positions(), tt = totals(), c = state.customer, iE = H.indexOf('Einzelpreise');
       tt.einzel = iE >= 0 && einzelJa(row[iE]);
       var pdf = await makePdf({ orderNo: k.nr, kind: kind, dateText: dateCH(now), validUntil: dateCH(addDays(now, firma().gueltigTage || 30)), customer: c, positions: pos, totals: tt,
-        signature: k.signature || null, signPlace: trimmed(c.ort) });
+        signature: k.signature || null, ohneSig: fehlt, signPlace: trimmed(c.ort) });
       var docName = kind === 'direkt' ? 'Kaufvertrag' : 'Offerte';
       var person = safeName([c.nachname, c.vorname].filter(Boolean).join(' ')) || 'Kunde';
       var fileName = docName + '_' + k.nr + '_' + person.replace(/ /g, '_') + '.pdf';
@@ -5352,6 +5364,9 @@ a.chg { text-decoration: none; }
       var kids = await graph('GET', '/me/drive/items/' + folder.id + '/children');
       var prefix = docName + '_' + k.nr + '_';
       var old = (kids.value || []).filter(function (it) { return it.file && it.name.indexOf(prefix) === 0 && /\.pdf$/i.test(it.name); })[0];
+      // Der bisherige Kaufvertrag war unterschrieben: als Beleg behalten, nur einmal pro Korrektur
+      var iS = H.indexOf(SIG_COL), warOhne = !!k.unsig && iS >= 0 && trimmed(row[iS]).toLowerCase() === SIG_FEHLT;   // im Zweifel behalten
+      if (old && kind === 'direkt' && !warOhne && !k.alt) { await altAblegen(old, k.nr, serialText(row[H.indexOf('Erfasst am')])); old = null; k.alt = true; state.korrektur = k; save(); }
       var file;
       if (old) {
         file = await graph('PUT', '/me/drive/items/' + old.id + '/content', pdf, 'application/pdf');
@@ -5380,6 +5395,7 @@ a.chg { text-decoration: none; }
       var map = { 'Vorname': trimmed(c.vorname), 'Nachname': trimmed(c.nachname), 'Strasse': trimmed(c.strasse), 'PLZ': trimmed(c.plz), 'Ort': trimmed(c.ort),
         'Telefon': trimmed(c.telefon), 'E-Mail': trimmed(c.email), 'Anzahl Produkte': tt.count, 'Fläche m²': tt.area, 'Betrag CHF': tt.total, 'Listenpreis CHF': tt.list, 'Preisart': tt.art,
         'Erfasst am': excelDate(now), 'Dokument-Link': file.webUrl, 'Ordner-Link': folder.webUrl };
+      if (kind === 'direkt') map[SIG_COL] = fehlt ? SIG_FEHLT : excelDate(now);
       Object.keys(map).forEach(function (h) { if (H.indexOf(h) < 0) delete map[h]; });
       await writeOrderCells(k.nr, map);
       if (anz.length) { ord.docs = {}; await reloadAfterWrite(k.nr, map); if (ord.err) throw new Error(ord.err); await anzErneuern(k.nr); }
@@ -5387,8 +5403,8 @@ a.chg { text-decoration: none; }
       lastPdf = { blob: pdf, name: fileName };
       busy = false;
       finished({ orderNo: k.nr, kind: kind, fileUrl: file.webUrl, folderUrl: folder.webUrl, name: [c.vorname, c.nachname].filter(Boolean).join(' '), phone: trimmed(c.telefon), mail: trimmed(c.email), totals: tt,
-        title: docName + ' ' + k.nr + ' korrigiert',
-        fix: { nr: k.nr, kind: kind, folderId: folder.id, folderUrl: folder.webUrl, fileUrl: file.webUrl, einzel: tt.einzel, snap: captureSnapshot() } });
+        title: docName + ' ' + k.nr + ' korrigiert', note: fehlt ? SIG_NOTE : '',
+        fix: { nr: k.nr, kind: kind, unsig: fehlt, folderId: folder.id, folderUrl: folder.webUrl, fileUrl: file.webUrl, einzel: tt.einzel, snap: captureSnapshot() } });
     } catch (e) {
       busy = false;
       if (e && e.errorCode === 'interaction_in_progress') return;
@@ -5709,7 +5725,7 @@ a.chg { text-decoration: none; }
         : [trimmed(ov(r, 'Ort')), doc, serialText(ov(r, 'Erfasst am'))];
       html += '<button class="ord" data-nr="' + esc(trimmed(ov(r, 'Auftragsnr'))) + '">' +
         '<span class="l1"><span class="who">' + esc(custName(r) || 'Ohne Namen') + '</span><span class="nr">, ' + esc(trimmed(ov(r, 'Auftragsnr'))) + '</span><span class="amt">' + amt + '</span></span>' +
-        '<span class="sub">' + esc(sub.filter(Boolean).join(', ')) + '</span></button>';
+        '<span class="sub">' + esc(sub.filter(Boolean).join(', ')) + '</span>' + (sigFehlt(r) ? '<span class="sub w">Unterschrift fehlt</span>' : '') + '</button>';
     });
     box.innerHTML = html;
   }
@@ -5801,7 +5817,10 @@ a.chg { text-decoration: none; }
       ];
       // Mahnung fällig laut Excel-Formel «Nächster Schritt» (Zahlungsfrist bzw. Abstand zur letzten Mahnung vorbei)
       var dun = (hasVal(ov(r, 'Rechnungsdatum')) && !hasVal(ov(r, 'Bezahlt am'))) ? /^([123])\. Mahnung senden/.exec(trimmed(s)) : null;
-      var nextF = nextStep(F, function (f) { return ov(r, f); });
+      // Fehlt die Unterschrift und ist sonst noch nichts erledigt, ist sie der nächste Schritt
+      var sigNext = sigFehlt(r) && !F.some(function (x) { return hasVal(ov(r, x.f)); });
+      steps += sigRow(r, sigNext);
+      var nextF = sigNext ? null : nextStep(F, function (f) { return ov(r, f); });
       F.forEach(function (x) {
         var v = ov(r, x.f), isNext = nextF === x.f && !(dun && x.f === 'Bezahlt am');
         if (hasVal(v)) steps += stepRow(true, false, x.l, x.time ? serialDT(v) : serialText(v),
@@ -5948,6 +5967,74 @@ a.chg { text-decoration: none; }
         '<button class="chg" data-ordact="docSend" data-id="' + esc(x.id) + '">senden</button></span></div>';
     }).join('') + einzelRow(nr) + '</div>';
   }
+  // ================= Unterschrift des Kunden =================
+  // Spalte «Unterschrift Kunde» im Blatt «Aufträge»: Datum = unterschrieben, «fehlt» = Kaufvertrag ohne Unterschrift gespeichert, leer = Offerte.
+  // Fehlt sie, steht der Kaufvertrag schon mit leerem Unterschriftsfeld im Ordner; «Unterschreiben» erstellt ihn gleich nochmals, mit Unterschrift und heutigem Datum.
+  var SIG_COL = 'Unterschrift Kunde', SIG_FEHLT = 'fehlt';
+  var SIG_NOTE = 'Die Unterschrift des Kunden fehlt noch. Du holst sie im Auftrag mit «Unterschreiben».';
+  function sigFehlt(r) { return !!r && ov(r, 'Verkaufsart') !== 'Offerte' && trimmed(ov(r, SIG_COL)).toLowerCase() === SIG_FEHLT; }
+  // Ohne die Spalte ginge verloren, dass die Unterschrift fehlt: dann lieber gar nicht speichern
+  function sigSpalte(H) { if (H.indexOf(SIG_COL) < 0) throw new Error('Im Büro-Excel fehlt im Blatt «Aufträge» die Spalte «' + SIG_COL + '». Ohne sie geht nur «Unterschreiben und speichern».'); }
+  // Erster Schritt im Ablauf eines Kaufvertrags
+  function sigRow(r, next) {
+    if (sigFehlt(r)) return stepRow(false, next, 'Unterschrift Kunde', 'fehlt noch', '<button class="btn' + (next ? ' primary' : '') + '" data-ordact="sign">Unterschreiben</button>').replace('<small>', '<small class="w">');
+    var am = serialText(ov(r, SIG_COL));
+    return am ? stepRow(true, false, 'Unterschrift Kunde', am, '') : '';
+  }
+  // «Bestellt» getippt, obwohl die Unterschrift fehlt: erinnern, nicht sperren
+  function sigWarnDialog(nr, weiter) {
+    var am = serialText(ov(findOrder(nr), 'Erfasst am'));
+    dialog('<h3>Unterschrift fehlt noch</h3><p>Der Kunde hat den Kaufvertrag' + (am ? ' vom ' + am : '') + ' noch nicht unterschrieben. Die Elemente werden nach Mass gefertigt.</p>' +
+      '<div class="acts"><button class="btn primary" data-act="sJetzt">Jetzt unterschreiben</button><button class="btn" data-act="sTrotzdem">Trotzdem bestellt</button><button class="btn" data-act="close">Abbrechen</button></div>');
+    dialogActions.sJetzt = function () { signOrder(nr); };
+    dialogActions.sTrotzdem = weiter;
+  }
+  // Was der Kunde unterschreibt. Ändert es sich zwischen Öffnen und Speichern (z. B. auf einem anderen Gerät), gilt die Unterschrift nicht
+  function sigStand(r, d) { return JSON.stringify([serialText(ov(r, 'Erfasst am')), d.cust, d.pos, d.totals.total, d.totals.einzel]); }
+  function sigErr(titel, msg, retry) {
+    dialog('<h3>' + esc(titel) + '</h3><div class="err-box">' + esc(msg) + '</div><div class="acts">' + (retry ? '<button class="btn primary" data-act="sRetry">Nochmals versuchen</button><button class="btn" data-act="close">Abbrechen</button>' :
+      '<button class="btn primary" data-act="close">OK</button>') + '</div>');
+    dialogActions.sRetry = retry;
+  }
+  function signOrder(nr) {
+    var r = findOrder(nr), d; if (!r || busy) return;
+    try { d = orderDocData(r, nr); } catch (e) { sigErr('Unterschreiben nicht möglich', e.message); return; }
+    var stand = sigStand(r, d);
+    signDialog(d.totals, { name: custName(r), go: function (png) { saveSign(nr, png, stand); } });
+  }
+  async function saveSign(nr, png, stand) {
+    if (busy) return;
+    busy = true; dialog('<h3>Wird gespeichert …</h3><p>Der Kaufvertrag wird mit der Unterschrift erstellt.</p>');
+    try {
+      await loadOrders(); if (ord.err) throw new Error(ord.err);
+      var r = findOrder(nr); if (!r) throw new Error('Auftrag ' + nr + ' wurde im Büro-Excel nicht gefunden.');
+      var d = orderDocData(r, nr), now = new Date();
+      if (!sigFehlt(r)) { busy = false; sigErr('Schon unterschrieben', 'Beim Kaufvertrag ' + nr + ' fehlt laut Büro-Excel keine Unterschrift mehr' + (hasVal(ov(r, SIG_COL)) ? ', er ist am ' + serialText(ov(r, SIG_COL)) + ' unterschrieben worden' : '') + '. Es wurde nichts geändert.'); return; }
+      if (sigStand(r, d) !== stand) { busy = false; sigErr('Auftrag wurde geändert', 'Der Kaufvertrag ' + nr + ' ist seit dem Öffnen geändert worden. Die Unterschrift wurde nicht gespeichert. Bitte zeig dem Kunden den neuen Stand und lass ihn nochmals unterschreiben.'); return; }
+      await loadDocs(nr); if (ord.docs[nr].err) throw new Error(ord.docs[nr].err);
+      var alt = docsOf(nr).filter(function (x) { return x.kind === 'direkt'; })[0], fileName = alt ? alt.name : 'Kaufvertrag_' + nr + '_' + d.person.replace(/ /g, '_') + '.pdf';
+      var pdf = await makePdf({ kind: 'direkt', orderNo: nr, dateText: serialText(ov(r, 'Erfasst am')), customer: d.cust, positions: d.pos, totals: d.totals, signature: png, signPlace: d.cust.ort, signDate: dateCH(now) });
+      var file = alt ? await graph('PUT', '/me/drive/items/' + alt.id + '/content', pdf, 'application/pdf') : await saveOrderPdf(d.folder, fileName, pdf);
+      var map = mapOf(SIG_COL, excelDate(now)); if (!alt) map['Dokument-Link'] = file.webUrl;
+      await writeOrderCells(nr, map);
+      ord.docs = {}; await reloadAfterWrite(nr, map);
+      busy = false; lastPdf = { blob: pdf, name: fileName };
+      shareDialog({ kind: 'direkt', orderNo: nr, title: 'Kaufvertrag ' + nr + ' unterschrieben', name: custName(r), phone: d.cust.telefon, mail: trimmed(ov(r, 'E-Mail')), fileUrl: file.webUrl, totals: d.totals });
+    } catch (e) {
+      busy = false;
+      if (e && e.errorCode === 'interaction_in_progress') return;
+      sigErr('Nicht gespeichert', ((e && e.message) || String(e)) + ' Die Unterschrift ist noch da, du kannst es nochmals versuchen.', function () { saveSign(nr, png, stand); });
+    }
+  }
+  // Eine Korrektur ersetzt den Kaufvertrag. War er unterschrieben, bleibt er als Beleg im Ordner: «Alt_Kaufvertrag_2026-1_27.12.2026.pdf»
+  async function altAblegen(datei, nr, am) {
+    for (var n = 1; n <= 20; n++) {
+      try { await graph('PATCH', '/me/drive/items/' + datei.id, { name: 'Alt_Kaufvertrag_' + nr + (am ? '_' + am : '') + (n > 1 ? '_' + n : '') + '.pdf' }); return; }
+      catch (e) { if (e.status !== 409) throw e; }
+    }
+    throw new Error('Der alte Kaufvertrag konnte nicht als Beleg abgelegt werden.');
+  }
+
   // ================= Anzahlungen =================
   // Blatt «Anzahlungen» im Büro-Excel, eine Zeile pro Anzahlung (Nummer 2026-1-A1, -A2 …). «Erhalten am» leer = Anzahlungsrechnung gesendet, Geld noch offen.
   // Bar und TWINT geben eine Quittung, eine Überweisung wird nur eingetragen. Rechnung und Mahnung verlangen immer nur den Rest; die Schlusszahlung bleibt «Bezahlt am» im Auftrag.
@@ -6163,16 +6250,16 @@ a.chg { text-decoration: none; }
   }
   function undText(l) { return l.length > 1 ? l.slice(0, -1).join(', ') + ' und ' + l[l.length - 1] : l[0] || ''; }
   // Dokumente mit Produkttabelle, die neu erstellt werden. Der unterschriebene Kaufvertrag bleibt immer, wie er ist.
-  function einzelDocs(nr) { return docsOf(nr).filter(function (d) { return d.kind === 'offerte' || d.kind === 'bestaetigung' || d.kind === 'rechnung'; }); }
+  function einzelDocs(nr) { var ohne = sigFehlt(findOrder(nr)); return docsOf(nr).filter(function (d) { return (d.kind === 'direkt' && ohne) || d.kind === 'offerte' || d.kind === 'bestaetigung' || d.kind === 'rechnung'; }); }
   function einzelDialog(nr) {
     var r = findOrder(nr); if (!r || busy) return;
     var jetzt = einzelJa(ov(r, 'Einzelpreise')) ? 'Ja' : 'Nein', neu = einzelDocs(nr).map(function (d) { return d.label; });
-    var kv = docsOf(nr).some(function (d) { return d.kind === 'direkt'; });
+    var kv = !sigFehlt(r) && docsOf(nr).some(function (d) { return d.kind === 'direkt'; });
     dialog('<h3>Einzelpreise zeigen</h3><p>Auftrag ' + esc(nr) + ', ' + esc(custName(r) || 'Ohne Namen') + '</p>' +
       '<div class="g-opts" id="eWahl">' + ['Nein', 'Ja'].map(function (v) {
         return '<label class="g-opt"><input type="radio" name="eWahl" value="' + v + '"' + (v === jetzt ? ' checked' : '') + '><span>' + EINZEL_TXT[v] + '</span></label>';
       }).join('') + '</div>' +
-      '<p>' + (neu.length ? 'Beim Speichern ' + (neu.length > 1 ? 'werden ' : 'wird die ') + esc(undText(neu)) + ' neu erstellt. Nummer, Datum und Gesamtbetrag bleiben gleich.' : 'Gilt für die Rechnung.') +
+      '<p>' + (neu.length ? 'Beim Speichern ' + (neu.length > 1 ? 'werden ' : neu[0] === 'Kaufvertrag' ? 'wird der ' : 'wird die ') + esc(undText(neu)) + ' neu erstellt. Nummer, Datum und Gesamtbetrag bleiben gleich.' : 'Gilt für die Rechnung.') +
         (kv ? ' Der unterschriebene Kaufvertrag bleibt unverändert.' : '') + '</p>' +
       '<div class="acts"><button class="btn primary" data-act="eGo" id="eGo" disabled>Speichern</button><button class="btn" data-act="close">Abbrechen</button></div>');
     function wahl() { return $('eWahl').querySelector('input:checked').value; }
@@ -6220,6 +6307,7 @@ a.chg { text-decoration: none; }
   // Gleiches Dokument wie beim ersten Mal: Daten aus dem Büro-Excel, Datum des bestehenden Dokuments
   function einzelPdf(x, r, nr, d) {
     var o = { kind: x.kind, orderNo: nr, dateText: dateCH(x.date), customer: d.cust, positions: d.pos, totals: d.totals, anz: d.anz };
+    if (x.kind === 'direkt') o.ohneSig = true;
     if (x.kind === 'offerte') o.validUntil = dateCH(addDays(x.date, firma().gueltigTage || 30));
     if (x.kind === 'bestaetigung') o.offerDate = serialText(ov(r, 'Erfasst am'));
     if (x.kind === 'rechnung') {
@@ -7075,7 +7163,11 @@ a.chg { text-decoration: none; }
     var act = b.dataset.ordact, f = b.dataset.f, nr = ord.sel, r = nr ? findOrder(nr) : null, fall = b.dataset.fall || null, gc = fall ? findCase(fall) : null;
     if (act === 'login') login();
     else if (act === 'back') closeOrder();
-    else if (act === 'set') setFields(nr, mapOf(f, excelDate(new Date())), fall);
+    else if (act === 'set') {
+      var los = function () { setFields(nr, mapOf(f, excelDate(new Date())), fall); };
+      if (f === 'Bestellt am' && !fall && sigFehlt(r)) sigWarnDialog(nr, los); else los();
+    }
+    else if (act === 'sign') signOrder(nr);
     else if (act === 'date') dateDialog(nr, f, b.dataset.label, '', false, b.dataset.time === '1', fall);
     else if (act === 'edit') dateDialog(nr, f, b.dataset.label, fall ? (gc ? gv(gc, f) : '') : (r ? ov(r, f) : ''), true, b.dataset.time === '1', fall);
     else if (act === 'tSend') terminSendDialog(nr, fall, {});
