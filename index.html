@@ -3776,7 +3776,7 @@ a.chg { text-decoration: none; }
       tuer: makeGrid(range(80, 200), range(200, 260), function (w, h) { return 500 + 37.5 * (w - 90) / 10 + 15 * (h - 210) / 10; })
     }
   };
-  var APP_VERSION = '30.12.2026 · 8q';
+  var APP_VERSION = '30.12.2026 · 8r';
   var KEY_STATE = 'flyguard-erfassung-v1', KEY_MASTER = 'flyguard-stammdaten-v2';
   // «lauf» (flache Laufschiene: 'Ja' / 'Nein' / '') hat kein Eingabefeld, sondern den Ja/Nein-Schalter
   // Tiefe wird seit 7h nicht mehr erfasst (alte Aufträge behalten ihre Tiefe im Excel)
@@ -6217,7 +6217,7 @@ a.chg { text-decoration: none; }
   }
   // ================= Bestellformular für den Lieferanten =================
   // Zwei PDFs im Auftragsordner: Türkisch zum Senden, Deutsch zum Prüfen. Es gelten die Angaben für die Bestellung (bv), ohne Kundenname und Preis.
-  // Bereich und Bemerkung darunter bleiben immer deutsch: Der Lieferant schreibt sie so auf das Produkt, damit man sieht, wohin es gehört. Das Seitenprofil ist bei allen Produkten gleich.
+  // Bereich (als Abkürzung) und Bemerkung darunter bleiben immer deutsch: Der Lieferant schreibt sie so auf das Produkt, damit man sieht, wohin es gehört. Das Seitenprofil ist bei allen Produkten gleich.
   var BF_PROFIL = '1.7';   // cm
   var BF_TXT = {
     de: { titel: 'Massblatt für Plissee-Systeme', sprache: 'Deutsch', objekt: 'Objekt', schiene: 'Flache Laufschiene', silber: 'silber', wie: 'wie Rahmen', magnet: 'Magnetisch', ohne: 'Ohne Magnet',
@@ -6232,6 +6232,17 @@ a.chg { text-decoration: none; }
     dunkelbraun: 'Koyu kahverengi', beige: 'Bej', creme: 'Krem', bronze: 'Bronz', gold: 'Altın', rot: 'Kırmızı', 'grün': 'Yeşil', blau: 'Mavi', matt: 'mat', ral: 'RAL' };
   // Bilder «bestell/01w.jpg» …: 01–03 umlaufender Rahmen, 04–09 flache Laufschiene (silber, wie Rahmen), 10 Klemmsystem; w = weiss, a = anthrazit
   var BF_BILD = { 'Plissee einflügelig': 1, 'Plissee zweiflügelig': 2, 'Plissee zweiflügelig, Mitte schliessend': 3, 'Klemmsystem': 10 }, bfBilder = {};
+  // Abkürzungen für den Bereich, Wort für Wort. Andere «…zimmer»: die ersten drei Buchstaben und Z (Musikzimmer = MUSZ), alles andere bleibt, wie es eingetippt ist
+  var BF_KURZ = { wohnzimmer: 'WZ', schlafzimmer: 'SZ', kinderzimmer: 'KZ', kleiderzimmer: 'KLD', esszimmer: 'EZ', 'küche': 'KÜ', wc: 'WC', badezimmer: 'BAD', bad: 'BAD', 'büro': 'BÜRO', gamingzimmer: 'GAM', terrasse: 'TER',
+    'gästezimmer': 'GÄST', arbeitszimmer: 'AZ', spielzimmer: 'SPZ', ankleide: 'ANK', balkon: 'BLK', wintergarten: 'WIG', keller: 'KEL', estrich: 'EST', treppenhaus: 'TRH', 'waschküche': 'WK', reduit: 'RED', korridor: 'KOR', eingang: 'EING', dusche: 'DU', sitzplatz: 'SIP' };
+  function bfKurz(x) { return x.replace(/[A-Za-zÀ-ÿ]+/g, function (w) { var m = /^(.{3}).*zimmer$/i.exec(w); return BF_KURZ[w.toLowerCase()] || (m ? m[1].toUpperCase() + 'Z' : w); }); }
+  // Ergeben zwei verschiedene Bereiche im gleichen Auftrag dieselbe Abkürzung, stehen beide ausgeschrieben
+  function bfKuerzen(zeilen) {
+    var von = {};
+    zeilen.forEach(function (z) { var k = z.kurz = bfKurz(z.bereich), b = z.bereich.toLowerCase(); von[k] = von[k] || []; if (von[k].indexOf(b) < 0) von[k].push(b); });
+    zeilen.forEach(function (z) { if (von[z.kurz].length > 1) z.kurz = z.bereich; });
+    return zeilen;
+  }
   function bfFarbe(x, fehlt) { return x.replace(/[A-Za-zÀ-ÿ]+/g, function (w) { var t = BF_FARBE[w.toLowerCase()]; if (!t) fehlt.push(w); return t || w; }); }
   function bfZeile(p) {
     function w(k) { return trimmed(bv(p, k)); }
@@ -6280,7 +6291,7 @@ a.chg { text-decoration: none; }
     function trenne(x, i) { txt('BfR', G, TINTE); return x.replace(/\S+/g, function (w) { return doc.getTextWidth(w) > breiten[i] - 2 * RAND - 0.1 ? w.replace(/([-\/])(?=.)/g, '$1 ') : w; }); }
     doc.autoTable({
       startY: 31, margin: { left: L, right: 210 - R, top: 31, bottom: 12 }, theme: 'grid', rowPageBreak: 'avoid', tableWidth: R - L, head: [T.kopf],
-      body: zeilen.map(function (z) { return [z.nr, '', trenne(z.bereich + (z.bem ? '\n' + z.bem : ''), 2), z.breite || '–', z.hoehe || '–', BF_PROFIL, T[z.magnet] || '–', wort(z.gewebe) || '–', farbe(z.farbe) || '–', '']; }),
+      body: zeilen.map(function (z) { return [z.nr, '', trenne(z.kurz + (z.bem ? '\n' + z.bem : ''), 2), z.breite || '–', z.hoehe || '–', BF_PROFIL, T[z.magnet] || '–', wort(z.gewebe) || '–', farbe(z.farbe) || '–', '']; }),
       styles: { font: 'BfR', fontStyle: 'normal', fontSize: G, textColor: TINTE, lineColor: LINIE, lineWidth: 0.2, cellPadding: { vertical: 1.8, horizontal: RAND }, valign: 'middle', overflow: 'linebreak' },
       headStyles: { font: 'BfS', fontStyle: 'normal', fontSize: 7.5, fillColor: GRUEN, textColor: 255, minCellHeight: 11, lineWidth: 0 }, bodyStyles: { minCellHeight: 26 },
       columnStyles: breiten.reduce(function (o, w, i) { o[i] = { cellWidth: w }; if (MITTE.indexOf(i) >= 0) o[i].halign = 'center'; return o; }, {}),
@@ -6321,7 +6332,7 @@ a.chg { text-decoration: none; }
     try {
       await loadOrders(); if (ord.err) throw new Error(ord.err);   // immer mit dem neuesten Stand aus dem Büro-Excel
       var r = findOrder(nr); if (!r || !bestFest(r)) throw new Error('Der Auftrag ' + nr + ' ist im Büro-Excel nicht mehr da oder nicht mehr angenommen.');
-      var zeilen = posOf(nr).map(bfZeile), luecken = zeilen.filter(function (z) { return z.fehlt.length; }), adresse = [trimmed(ov(r, 'Strasse')), [trimmed(ov(r, 'PLZ')), trimmed(ov(r, 'Ort'))].filter(Boolean).join(' ')].filter(Boolean).join(', ');
+      var zeilen = bfKuerzen(posOf(nr).map(bfZeile)), luecken = zeilen.filter(function (z) { return z.fehlt.length; }), adresse = [trimmed(ov(r, 'Strasse')), [trimmed(ov(r, 'PLZ')), trimmed(ov(r, 'Ort'))].filter(Boolean).join(' ')].filter(Boolean).join(', ');
       if (!zeilen.length) throw new Error('Zu diesem Auftrag gibt es im Blatt «Positionen» keine Produkte.');
       if (luecken.length && !trotzdem) {
         busy = false;
