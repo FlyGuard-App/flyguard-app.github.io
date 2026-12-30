@@ -265,13 +265,13 @@ input[type="date"].in { height: 48px; }
 .dlg.best .d-prod:first-child { border-top: 1px solid var(--line); padding-top: 12px; }
 .b-zwei .btn { padding: 0 6px; }
 .d-kv .vor { display: block; font-style: normal; color: var(--muted); }
-.b-item { display: flex; flex-direction: column; gap: 10px; border-top: 1px solid var(--line); padding-top: 12px; }
 /* Platz für den Rahmen um das aktive Feld */
 .dlg.best .dlg-top { margin: 0 -6px; padding: 0 6px; }
-.b-item .chg { margin-right: -6px; }
-.b-item b { font-size: var(--t-text); font-weight: 600; }
-.b-mehr { display: flex; flex-direction: column; gap: 10px; }
-.b-mehr[hidden], .b-item .lauf[hidden], .b-alt:empty { display: none; }
+.b-alt:empty { display: none; }
+.dlg.best .m2 { text-align: right; }
+.dlg.best .m2 .sub { font-family: var(--font-ui); font-weight: 400; }
+.dlg.best h3:focus { outline: none; }
+.b-weg .chg { margin-right: -6px; border-radius: 8px; outline-offset: -2px; }
 .d-kv { display: grid; grid-template-columns: 96px minmax(0, 1fr); row-gap: 2px; font-size: var(--t-klein); }
 .d-kv span { overflow-wrap: anywhere; }
 .d-kv span:nth-child(odd) { color: var(--muted); }
@@ -3773,7 +3773,7 @@ a.chg { text-decoration: none; }
       tuer: makeGrid(range(80, 200), range(200, 260), function (w, h) { return 500 + 37.5 * (w - 90) / 10 + 15 * (h - 210) / 10; })
     }
   };
-  var APP_VERSION = '30.12.2026 · 8m';
+  var APP_VERSION = '30.12.2026 · 8n';
   var KEY_STATE = 'flyguard-erfassung-v1', KEY_MASTER = 'flyguard-stammdaten-v2';
   // «lauf» (flache Laufschiene: 'Ja' / 'Nein' / '') hat kein Eingabefeld, sondern den Ja/Nein-Schalter
   // Tiefe wird seit 7h nicht mehr erfasst (alte Aufträge behalten ihre Tiefe im Excel)
@@ -6034,78 +6034,105 @@ a.chg { text-decoration: none; }
     return { 'Produkt': e.produkt, 'Flache Laufschiene': l, 'Farbe': farbeLabel(e), 'Gewebe': e.gewebe, 'Breite cm': b.ok ? b.val : '', 'Höhe cm': h.ok ? h.val : '', 'Bemerkung': trimmed(e.bem) };
   }
   function bestAnders(p, e) { var w = bestWerte(p, e); return BEST_K.filter(function (k) { return !sameVal(w[k], pv(p, k)); }); }
+  // Zuerst alle Produkte untereinander, wie bei «Erfassen»; ein Tipp öffnet das Produkt mit allen Feldern. Ins Excel kommt alles zusammen mit «Speichern».
   // eing = Eingaben, die nach einem Fehler oder «Rückgängig» wieder da sind
   function bestDialog(nr, eing) {
     var r = findOrder(nr); if (!r || !bestOffen(r)) return;
-    var pos = posOf(nr), off = ov(r, 'Verkaufsart') === 'Offerte';
-    var E = eing || pos.map(function (p) { var e = elemFromPos(p); e.auf = bestAnders(p, e).some(function (k) { return !/ cm$/.test(k); }); return e; });
-    var start = JSON.stringify(E.map(function (e, i) { return bestWerte(pos[i], elemFromPos(pos[i])); }));
-    function wahl(id, liste, v) {
-      return '<select class="in" id="' + id + '">' + (v && liste.indexOf(v) >= 0 ? '' : '<option value="' + esc(v) + '" selected>' + esc(v || 'Wählen') + '</option>') +
-        liste.map(function (x) { return '<option' + (x === v ? ' selected' : '') + '>' + esc(x) + '</option>'; }).join('') + '</select>';
-    }
-    function feld(i, k, titel, html) { return '<div class="field"><label for="b_' + k + i + '">' + titel + '</label>' + html + '</div>'; }
-    function zahl(i, k, titel, v) { return feld(i, k, titel, '<div class="unit"><input class="in" id="b_' + k + i + '" data-k="' + k + '" inputmode="decimal" autocomplete="off" value="' + esc(v) + '"><span>cm</span></div>'); }
-    dialog('<div class="dlg-top"><h3>Bestellung anpassen</h3><p>Nur für deinen Lieferanten. ' + (off ? 'Offerte, Auftragsbestätigung' : 'Kaufvertrag, Unterschrift') + ' und Preis bleiben gleich.</p>' +
-      E.map(function (e, i) {
-        return '<div class="b-item" data-i="' + i + '"><div class="d-hrow"><b>' + esc(pv(pos[i], 'Pos')) + '. ' + esc(trimmed(pv(pos[i], 'Bereich')) || '–') + '</b><button class="chg" data-act="bAuf"></button></div>' +
-          '<div class="b-mehr">' + feld(i, 'produkt', 'Produkt', wahl('b_produkt' + i, master.produkte.map(function (x) { return x.name; }), e.produkt)) +
-          '<div class="lauf"><span id="b_laufL' + i + '">Flache Laufschiene</span><div class="seg" role="group" aria-labelledby="b_laufL' + i + '"><button type="button" data-lauf="Nein">Nein</button><button type="button" data-lauf="Ja">Ja</button></div></div>' +
-          '<div class="grid2">' + feld(i, 'farbe', 'Farbe', wahl('b_farbe' + i, master.farben, e.farbe)) + feld(i, 'gewebe', 'Gewebe', wahl('b_gewebe' + i, master.gewebe, e.gewebe)) + '</div>' +
-          '<div class="b-ft">' + feld(i, 'farbeText', 'Farbwunsch', '<input class="in" id="b_farbeText' + i + '" data-k="farbeText" autocomplete="off" value="' + esc(e.farbeText || '') + '">') + '</div></div>' +
-          '<div class="grid2">' + zahl(i, 'breite', 'Breite', e.breite) + zahl(i, 'hoehe', 'Höhe', e.hoehe) + '</div>' +
-          '<div class="b-mehr">' + feld(i, 'bem', 'Bemerkung <i>(optional)</i>', '<textarea class="in" id="b_bem' + i + '" data-k="bem" rows="2">' + esc(e.bem) + '</textarea>') + '</div>' +
-          '<div class="hint"></div><p class="b-alt"></p></div>';
-      }).join('') + '</div><div class="dlg-fix"><div class="acts"><button class="btn primary" data-act="bGo">Speichern</button><button class="btn" data-act="bWeg">Abbrechen</button></div></div>', 'split best');
-    var box = $('dlg').querySelector('.dlg-top'), items = Array.prototype.slice.call(box.querySelectorAll('.b-item'));
-    ['produkt', 'farbe', 'gewebe'].forEach(function (k) { E.forEach(function (e, i) { $('b_' + k + i).dataset.k = k; }); });
+    var pos = posOf(nr), off = ov(r, 'Verkaufsart') === 'Offerte', oben = 0;
+    var E = eing || pos.map(function (p) { return elemFromPos(p); });
+    var start = JSON.stringify(pos.map(function (p) { return bestWerte(p, elemFromPos(p)); }));
+    function titel(i) { return esc(pv(pos[i], 'Pos')) + '. ' + esc(trimmed(pv(pos[i], 'Bereich')) || '–'); }
     // Was fehlt oder nicht stimmt; ohne Masse nur, wenn auch im Vertrag keine stehen
-    function fehler(i) {
-      var e = E[i], b = parseCm(e.breite), h = parseCm(e.hoehe), out = [];
-      function mass(id, name, x, alt) { var bad = !x.ok && !(x.empty && !hasVal(alt)); $(id + i).classList.toggle('err', bad); if (bad) out.push(name + ': ' + (x.empty ? 'fehlt' : x.msg)); }
-      mass('b_breite', 'Breite', b, pv(pos[i], 'Breite cm')); mass('b_hoehe', 'Höhe', h, pv(pos[i], 'Höhe cm'));
-      var ft = e.farbe === 'Sonstige' && !trimmed(e.farbeText) && trimmed(pv(pos[i], 'Farbe')) !== 'Sonstige';
-      $('b_farbeText' + i).classList.toggle('err', ft); if (ft) out.push('Farbwunsch: fehlt');
-      return out.join(', ');
+    function fehler(i, e) {
+      var p = pos[i], out = {};
+      function mass(k, name, spalte) { var x = parseCm(e[k]); if (!x.ok && !(x.empty && !hasVal(pv(p, spalte)))) out[k] = name + ': ' + (x.empty ? 'fehlt' : x.msg); }
+      mass('breite', 'Breite', 'Breite cm'); mass('hoehe', 'Höhe', 'Höhe cm');
+      if (e.farbe === 'Sonstige' && !trimmed(e.farbeText) && trimmed(pv(p, 'Farbe')) !== 'Sonstige') out.farbeText = 'Farbwunsch: fehlt';
+      return out;
     }
-    function zeig(i) {
-      var e = E[i], it = items[i], p = pos[i], lw = laufWaehlbar(e.produkt), w = bestWerte(p, e);
-      Array.prototype.forEach.call(it.querySelectorAll('.b-mehr'), function (x) { x.hidden = !e.auf; });
-      var a = it.querySelector('.chg'); a.textContent = e.auf ? 'weniger' : 'mehr ändern'; a.setAttribute('aria-expanded', String(!!e.auf));
-      it.querySelector('.lauf').hidden = !lw; it.querySelector('.b-ft').hidden = e.farbe !== 'Sonstige';
-      Array.prototype.forEach.call(it.querySelectorAll('[data-lauf]'), function (b) { b.setAttribute('aria-pressed', String(lw && (e.lauf === 'Ja' ? 'Ja' : 'Nein') === b.dataset.lauf)); });
-      // Darunter, was aufgenommen wurde (halb getippte Masse zählen noch nicht)
-      var an = bestAnders(p, e).filter(function (k) { return !/ cm$/.test(k) || hasVal(w[k]); }), alt = [];
-      function hat(k) { return an.indexOf(k) >= 0; }
-      if (hat('Produkt')) alt.push(trimmed(pv(p, 'Produkt')) || 'ohne Produkt');
-      if (hat('Flache Laufschiene') && trimmed(pv(p, 'Flache Laufschiene'))) alt.push(trimmed(pv(p, 'Flache Laufschiene')) === 'Ja' ? 'flache Laufschiene' : 'ohne flache Laufschiene');
-      if (hat('Farbe')) alt.push(trimmed(pv(p, 'Farbe')) || 'ohne Farbe');
-      if (hat('Gewebe')) alt.push(trimmed(pv(p, 'Gewebe')) || 'ohne Gewebe');
-      if (hat('Breite cm') || hat('Höhe cm')) alt.push(massTxt(pv(p, 'Breite cm'), pv(p, 'Höhe cm')) || 'ohne Masse');
-      if (hat('Bemerkung')) alt.push(trimmed(pv(p, 'Bemerkung')) ? 'Bemerkung «' + trimmed(pv(p, 'Bemerkung')).replace(/\s+/g, ' ') + '»' : 'ohne Bemerkung');
-      it.querySelector('.b-alt').textContent = alt.length ? 'Vorher: ' + alt.join(', ') : '';
+    // Der Titel bekommt den Fokus: kein Rahmen um eine Zeile, und die Tastatur geht am Anfang weiter
+    function oeffnen(html, y) {
+      dialog(html, 'split best'); var b = $('dlg').querySelector('.dlg-top');
+      b.querySelector('h3').focus({ preventScroll: true }); b.scrollTop = y || 0; return b;
     }
-    E.forEach(function (e, i) { zeig(i); });
-    function idx(el) { var it = el.closest('.b-item'); return it ? Number(it.dataset.i) : -1; }
-    function getippt(ev) {
-      var i = idx(ev.target), k = ev.target.dataset.k; if (i < 0 || !k) return;
-      E[i][k] = ev.target.value;
-      if (k === 'produkt' && laufWaehlbar(E[i].produkt) && E[i].lauf !== 'Ja') E[i].lauf = 'Nein';
-      if (items[i].querySelector('.hint').textContent) items[i].querySelector('.hint').textContent = fehler(i);
-      zeig(i);
+    // zurueck = Produkt, von dem man kommt; weg = Eingaben, die dort nicht übernommen wurden
+    function liste(zurueck, weg) {
+      oeffnen('<div class="dlg-top"><h3 tabindex="-1">Bestellung anpassen</h3><p>Nur für deinen Lieferanten. ' + (off ? 'Offerte, Auftragsbestätigung' : 'Kaufvertrag, Unterschrift') + ' und Preis bleiben gleich.</p>' +
+        (weg ? '<div class="d-hrow b-weg"><p>' + titel(zurueck) + ': nicht übernommen</p><button class="chg" data-act="bHolen">Rückgängig</button></div>' : '') +
+        '<div class="list">' + E.map(function (e, i) {
+          var w = bestWerte(pos[i], e), m = [w['Breite cm'], w['Höhe cm']].filter(hasVal).join(' × ');
+          return '<button class="row" data-act="bProd" data-i="' + i + '"><span class="num">' + esc(pv(pos[i], 'Pos')) + '</span><span class="txt"><span class="ttl">' + esc(trimmed(pv(pos[i], 'Bereich')) || '–') + '</span>' +
+            '<span class="sub">' + esc([w['Produkt'], w['Farbe']].filter(Boolean).join(' · ') || '–') + '</span></span><span class="m2">' + (esc(m) || '<small>–</small>') +
+            (bestAnders(pos[i], e).length ? '<span class="sub w">angepasst</span>' : '') + '</span>' + ICON_CHEV + '</button>';
+        }).join('') + '</div></div><div class="dlg-fix"><div class="acts"><button class="btn primary" data-act="bGo">Speichern</button><button class="btn" data-act="bWeg">Abbrechen</button></div></div>', weg ? 0 : oben);
+      dialogActions.bHolen = function () { produkt(zurueck, weg); };
     }
-    box.addEventListener('input', getippt); box.addEventListener('change', getippt);   // Auswahlfelder melden je nach Browser nur eines davon
-    box.addEventListener('focusout', function (ev) { var i = idx(ev.target); if (i >= 0 && /^(breite|hoehe|farbeText)$/.test(ev.target.dataset.k || '')) items[i].querySelector('.hint').textContent = fehler(i); });
-    box.addEventListener('click', function (ev) { var b = ev.target.closest('[data-lauf]'), i = b ? idx(b) : -1; if (i >= 0) { E[i].lauf = b.dataset.lauf; zeig(i); } });
-    dialogActions.bAuf = function (a) { var i = idx(a); E[i].auf = !E[i].auf; zeig(i); };
+    // e = Eingaben zu diesem Produkt; sie gelten erst mit «Übernehmen». melden = gleich zeigen, was nicht stimmt
+    function produkt(i, e, melden) {
+      var p = pos[i];
+      function wahl(k, werte) {
+        var v = e[k];
+        return '<select class="in" id="b_' + k + '" data-k="' + k + '">' + (v && werte.indexOf(v) >= 0 ? '' : '<option value="' + esc(v) + '" selected>' + esc(v || 'Wählen') + '</option>') +
+          werte.map(function (x) { return '<option' + (x === v ? ' selected' : '') + '>' + esc(x) + '</option>'; }).join('') + '</select>';
+      }
+      function feld(k, name, html, id) { return '<div class="field"' + (id ? ' id="' + id + '"' : '') + '><label for="b_' + k + '">' + name + '</label>' + html + '</div>'; }
+      function zahl(k, name) { return feld(k, name, '<div class="unit"><input class="in" id="b_' + k + '" data-k="' + k + '" inputmode="decimal" autocomplete="off" value="' + esc(e[k]) + '"><span>cm</span></div>'); }
+      var box = oeffnen('<div class="dlg-top"><h3 tabindex="-1">' + titel(i) + '</h3>' + feld('produkt', 'Produkt', wahl('produkt', master.produkte.map(function (x) { return x.name; }))) +
+        '<div class="lauf" id="b_lauf"><span id="b_laufL">Flache Laufschiene</span><div class="seg" role="group" aria-labelledby="b_laufL"><button type="button" data-lauf="Nein">Nein</button><button type="button" data-lauf="Ja">Ja</button></div></div>' +
+        '<div class="grid2">' + feld('farbe', 'Farbe', wahl('farbe', master.farben)) + feld('gewebe', 'Gewebe', wahl('gewebe', master.gewebe)) + '</div>' +
+        feld('farbeText', 'Farbwunsch', '<input class="in" id="b_farbeText" data-k="farbeText" autocomplete="off" value="' + esc(e.farbeText || '') + '">', 'b_ft') + '<div class="hint" id="b_hFarbe"></div>' +
+        '<div class="grid2">' + zahl('breite', 'Breite') + zahl('hoehe', 'Höhe') + '</div><div class="hint" id="b_hMasse"></div>' +
+        feld('bem', 'Bemerkung <i>(optional)</i>', '<textarea class="in" id="b_bem" data-k="bem" rows="2">' + esc(e.bem) + '</textarea>') + '<p class="b-alt" id="b_alt"></p>' +
+        '</div><div class="dlg-fix"><div class="acts"><button class="btn primary" data-act="bNimm">Übernehmen</button><button class="btn" data-act="bListe">Zurück zur Liste</button></div></div>');
+      function meldung() {
+        var f = fehler(i, e);
+        ['breite', 'hoehe', 'farbeText'].forEach(function (k) { $('b_' + k).classList.toggle('err', !!f[k]); });
+        $('b_hFarbe').textContent = f.farbeText || ''; $('b_hMasse').textContent = [f.breite, f.hoehe].filter(Boolean).join(', ');
+        return !Object.keys(f).length;
+      }
+      function zeig() {
+        var w = bestWerte(p, e), lw = laufWaehlbar(e.produkt);
+        $('b_lauf').hidden = !lw; $('b_ft').hidden = e.farbe !== 'Sonstige';
+        Array.prototype.forEach.call(box.querySelectorAll('[data-lauf]'), function (b) { b.setAttribute('aria-pressed', String(lw && (e.lauf === 'Ja' ? 'Ja' : 'Nein') === b.dataset.lauf)); });
+        // Darunter, was aufgenommen wurde (halb getippte Masse zählen noch nicht)
+        var an = bestAnders(p, e).filter(function (k) { return !/ cm$/.test(k) || hasVal(w[k]); }), alt = [];
+        function hat(k) { return an.indexOf(k) >= 0; }
+        if (hat('Produkt')) alt.push(trimmed(pv(p, 'Produkt')) || 'ohne Produkt');
+        if (hat('Flache Laufschiene') && trimmed(pv(p, 'Flache Laufschiene'))) alt.push(trimmed(pv(p, 'Flache Laufschiene')) === 'Ja' ? 'flache Laufschiene' : 'ohne flache Laufschiene');
+        if (hat('Farbe')) alt.push(trimmed(pv(p, 'Farbe')) || 'ohne Farbe');
+        if (hat('Gewebe')) alt.push(trimmed(pv(p, 'Gewebe')) || 'ohne Gewebe');
+        if (hat('Breite cm') || hat('Höhe cm')) alt.push(massTxt(pv(p, 'Breite cm'), pv(p, 'Höhe cm')) || 'ohne Masse');
+        if (hat('Bemerkung')) alt.push(trimmed(pv(p, 'Bemerkung')) ? 'Bemerkung «' + trimmed(pv(p, 'Bemerkung')).replace(/\s+/g, ' ') + '»' : 'ohne Bemerkung');
+        $('b_alt').textContent = alt.length ? 'Vorher: ' + alt.join(', ') : '';
+      }
+      function getippt(ev) {
+        var k = ev.target.dataset.k; if (!k) return;
+        e[k] = ev.target.value;
+        if (k === 'produkt' && laufWaehlbar(e.produkt) && e.lauf !== 'Ja') e.lauf = 'Nein';
+        if (box.querySelector('.hint:not(:empty)')) meldung();
+        zeig();
+      }
+      box.addEventListener('input', getippt); box.addEventListener('change', getippt);   // Auswahlfelder melden je nach Browser nur eines davon
+      box.addEventListener('focusout', function (ev) { if (/^(breite|hoehe|farbeText)$/.test(ev.target.dataset.k || '')) meldung(); });
+      box.addEventListener('click', function (ev) { var b = ev.target.closest('[data-lauf]'); if (b) { e.lauf = b.dataset.lauf; zeig(); } });
+      zeig(); if (melden) meldung();
+      dialogActions.bNimm = function () {
+        if (!meldung()) { box.querySelector('.in.err').scrollIntoView({ block: 'nearest' }); return; }
+        E[i] = e; liste(i);
+      };
+      dialogActions.bListe = function () {
+        var anders = Object.keys(fehler(i, e)).length || JSON.stringify(bestWerte(p, e)) !== JSON.stringify(bestWerte(p, E[i]));
+        liste(i, anders ? e : null);
+      };
+    }
+    function kopie(i) { return JSON.parse(JSON.stringify(E[i])); }
+    dialogActions.bProd = function (a) { oben = $('dlg').querySelector('.dlg-top').scrollTop; produkt(Number(a.dataset.i), kopie(Number(a.dataset.i))); };
     dialogActions.bWeg = function () {
       closeDialog();
       if (JSON.stringify(E.map(function (e, i) { return bestWerte(pos[i], e); })) !== start) toast('Nicht gespeichert', function () { bestDialog(nr, E); });
     };
     dialogActions.bGo = function () {
-      var schlecht = -1;
-      E.forEach(function (e, i) { var m = fehler(i); items[i].querySelector('.hint').textContent = m; if (m) { if (/Farbwunsch/.test(m)) e.auf = true; zeig(i); if (schlecht < 0) schlecht = i; } });
-      if (schlecht >= 0) { items[schlecht].scrollIntoView({ block: 'nearest' }); return; }
+      for (var s = 0; s < E.length; s++) if (Object.keys(fehler(s, E[s])).length) { produkt(s, kopie(s), true); return; }
       // Nur Produkte, bei denen sich etwas ändert; gleich wie im Vertrag = leer
       var neu = [];
       E.forEach(function (e, i) {
@@ -6116,6 +6143,7 @@ a.chg { text-decoration: none; }
       if (!neu.length) { closeDialog(); return; }
       bestSpeichern(nr, neu, E, off);
     };
+    liste();
   }
   async function bestSpeichern(nr, neu, E, off) {
     if (busy) return; busy = true;
