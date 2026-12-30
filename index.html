@@ -207,6 +207,7 @@ input[type="date"].in { height: 48px; }
 @keyframes spin { to { transform: rotate(360deg); } }
 .terms { margin: 0; padding-left: 18px !important; font-size: var(--t-klein); color: var(--fg); }
 .sign-pad { width: 100%; height: 170px; border-radius: 12px; border: 1.5px dashed var(--muted); background: #fff; touch-action: none; display: block; }
+.verm { display: flex; flex-direction: column; gap: 4px; border: 1px solid var(--line); border-radius: 12px; padding: 10px 12px; font-size: var(--t-klein); color: var(--fg); overflow-wrap: anywhere; }
 .sig-prev { display: block; max-width: 220px; max-height: 70px; background: #fff; border-radius: 8px; padding: 6px; border: 1px solid var(--line); }
 .err-box { background: var(--danger-soft); color: var(--danger); border-radius: 12px; padding: 10px 12px; font-size: var(--t-klein); word-break: break-word; }
 :focus-visible { outline: 2px solid var(--sel); outline-offset: 2px; }
@@ -3775,7 +3776,7 @@ a.chg { text-decoration: none; }
       tuer: makeGrid(range(80, 200), range(200, 260), function (w, h) { return 500 + 37.5 * (w - 90) / 10 + 15 * (h - 210) / 10; })
     }
   };
-  var APP_VERSION = '30.12.2026 · 8o';
+  var APP_VERSION = '30.12.2026 · 8p';
   var KEY_STATE = 'flyguard-erfassung-v1', KEY_MASTER = 'flyguard-stammdaten-v2';
   // «lauf» (flache Laufschiene: 'Ja' / 'Nein' / '') hat kein Eingabefeld, sondern den Ja/Nein-Schalter
   // Tiefe wird seit 7h nicht mehr erfasst (alte Aufträge behalten ihre Tiefe im Excel)
@@ -4296,7 +4297,7 @@ a.chg { text-decoration: none; }
     var k = state.korrektur;
     $('fixNotice').hidden = !k;
     if (k) $('fixTxt').innerHTML = '<b>Korrektur von ' + (k.kind === 'direkt' ? 'Kaufvertrag ' : 'Offerte ') + esc(k.nr) + '.</b> Speichern ersetzt das PDF und den Eintrag im Büro-Excel, die Nummer bleibt.' +
-      (k.kind === 'direkt' ? ' Der Kunde unterschreibt nochmals.' : '');
+      (k.kind === 'direkt' ? ' Der Kunde unterschreibt nochmals' + (k.vorher && k.vorher.sig ? ', oder du übernimmst die Unterschrift vom ' + esc(k.vorher.sig) : '') + '.' : '');
     $('colOfferte').hidden = !!(k && k.kind === 'direkt');
     $('colDirekt').hidden = !!(k && k.kind !== 'direkt');
     $('decide').classList.toggle('one', !!k);
@@ -4859,8 +4860,14 @@ a.chg { text-decoration: none; }
       // Über der Linie normal bis 22 mm Platz für die Unterschriften; ist es knapp, werden sie kleiner (mindestens
       // 14 mm), statt mit dem letzten Punkt auf eine neue Seite zu rutschen.
       var SIG_MAX = 22, SIG_MIN = 14, LBL = 4.3;
-      var endT = drawCols('Vertragsbedingungen', function (ref) { return contractTerms(o.totals.total, ref); }, y + LH + SEC, 2 + SIG_MIN + LBL);
-      var sy = Math.min(endT + 2 + SIG_MAX, BOT - LBL), sigH = sy - endT - 2;
+      // o.vermerk = Änderungen nach der Unterschrift [{ am, z }], direkt unter den Unterschriften; der Platz dafür (VH) wird mitgerechnet
+      var verm = (o.vermerk || []).map(function (v) {
+        txt(INK, F, 'bold', FZ); var th = doc.splitTextToSize(vermerkTitel(v.am), R - L);
+        return { th: th, tb: v.z.reduce(function (a, z) { return a.concat(wrap(z)); }, []) };
+      }), VH = verm.reduce(function (h, v, i) { return h + (i ? LH + GAP : SEC) + termH(v); }, 0);
+      if (VH > 150) throw new Error('Es sind zu viele Änderungen für den Vermerk im Vertrag. Bitte lass den Kunden nochmals unterschreiben.');
+      var endT = drawCols('Vertragsbedingungen', function (ref) { return contractTerms(o.totals.total, ref); }, y + LH + SEC, 2 + SIG_MIN + LBL + VH);
+      var sy = Math.min(endT + 2 + SIG_MAX, BOT - LBL - VH), sigH = sy - endT - 2;
       txt(INK, F, 'normal', FZ);
       // signDate = Tag der Unterschrift, wenn sie später kommt; ohneSig = Unterschrift fehlt noch, die Felder bleiben leer
       if (!o.ohneSig) doc.text([o.signPlace, o.signDate || o.dateText].filter(Boolean).join(', '), L, sy - 1.5);
@@ -4876,6 +4883,13 @@ a.chg { text-decoration: none; }
       doc.line(L, sy, L + 50, sy); doc.line(L + 58, sy, L + 112, sy); doc.line(L + 120, sy, R, sy);
       txt(GREY, F, 'normal', FZ);
       doc.text('Ort, Datum', L, sy + 4.3); doc.text('Unterschrift Kunde', L + 58, sy + 4.3); doc.text('Unterschrift FlyGuard', L + 120, sy + 4.3);
+      var vy = sy + LBL;
+      verm.forEach(function (v, i) {
+        vy += i ? LH + GAP : SEC; txt(NAVY, F, 'bold', FZ); vy = lines(v.th, L, vy) + LH;
+        txt(INK, F, 'normal', FZ); vy = lines(v.tb, L, vy);
+      });
+      // Vermerke auch als Daten in die Datei, damit sie bei der nächsten Änderung stehen bleiben
+      if (verm.length) doc.setProperties({ keywords: VERMERK_KEY + btoa(unescape(encodeURIComponent(JSON.stringify(o.vermerk)))) });
     }
 
     // Letzte Seite: Allgemeine Geschäftsbedingungen in zwei Spalten, gleiche Schrift und Abstände wie Seite 1.
@@ -5068,6 +5082,7 @@ a.chg { text-decoration: none; }
   // o = Unterschrift später im Auftrag holen: { name, go(png) }; ohne o wird die Erfassung bzw. Korrektur gespeichert
   function signDialog(t, o) {
     var c = state.customer, name = (o ? o.name : [c.vorname, c.nachname].filter(Boolean).join(' ')) || 'Kunde';
+    var k = o ? null : state.korrektur, v = k && k.kind === 'direkt' && k.vorher && k.vorher.sig ? k.vorher : null, grund = v ? ueberGrund(v) : '';
     var terms = contractTerms(t.total).map(function (x) { return '<li><b>' + esc(x[0]) + ':</b> ' + esc(x[1]) + '</li>'; }).join('');
     dialog('<div class="dlg-top"><h3>Kaufvertrag unterschreiben</h3>' +
       '<div class="doc"><span><b>' + esc(name) + '</b></span><span>' + prodTxt(t.count) + ', Total <b>CHF ' + fmt2.format(t.total) + '</b></span></div>' +
@@ -5075,12 +5090,14 @@ a.chg { text-decoration: none; }
       '<div class="dlg-fix"><p>Unterschrift ' + esc(name) + '</p>' +
       '<canvas id="signPad" class="sign-pad" aria-label="Unterschriftsfeld"></canvas>' +
       '<div class="acts"><button class="btn primary" data-act="signGo" id="signGo" disabled>Unterschreiben und speichern</button>' +
+      (!v ? '' : grund ? '<p>Unterschrift vom ' + esc(v.sig) + ' übernehmen geht nicht, ' + esc(grund) + '.</p>' : '<button class="btn" data-act="signAlt">Unterschrift übernehmen</button>') +
       (o ? '' : '<button class="btn" data-act="signOhne">Ohne Unterschrift speichern</button>') +
       '<div class="half"><button class="btn" data-act="signClear">Feld leeren</button><button class="btn" data-act="close">Abbrechen</button></div></div></div>', 'split');
     var pad = initPad($('signPad'));
     $('signPad').addEventListener('signchange', function () { $('signGo').disabled = pad.isEmpty(); });
     dialogActions.signClear = function () { pad.clear(); };
     dialogActions.signGo = function () { if (pad.isEmpty()) return; var png = pad.png(); if (o) o.go(png); else runSave('direkt', png); };
+    dialogActions.signAlt = sigUebernehmen;
     dialogActions.signOhne = function () { runSave('direkt', null, true); };
   }
 
@@ -5184,8 +5201,9 @@ a.chg { text-decoration: none; }
   }
 
   // ohne = Kaufvertrag bewusst ohne Unterschrift speichern (sie kommt später)
-  async function runSave(kind, signature, ohne) {
-    if (state.korrektur) return runCorrection(kind, signature, ohne);
+  // ueber = Korrektur mit der bisherigen Unterschrift (siehe sigUebernehmen)
+  async function runSave(kind, signature, ohne, ueber) {
+    if (state.korrektur) return runCorrection(kind, signature, ohne, ueber);
     if (busy) return; busy = true;
     dialogActions.retry = function () { runSave(kind); };
     var step = 0;
@@ -5260,7 +5278,7 @@ a.chg { text-decoration: none; }
       lastPdf = { blob: pdf, name: fileName };
       busy = false;
       finished({ orderNo: p.orderNo, kind: kind, fileUrl: p.fileUrl, folderUrl: p.folderUrl, name: [c.vorname, c.nachname].filter(Boolean).join(' '), phone: trimmed(c.telefon), mail: trimmed(c.email), totals: tt, note: trimmed((fehlt ? SIG_NOTE : '') + gNote),
-        fix: { nr: p.orderNo, kind: kind, unsig: fehlt, folderId: p.folderId, folderUrl: p.folderUrl, fileUrl: p.fileUrl, snap: captureSnapshot() } });
+        fix: { nr: p.orderNo, kind: kind, unsig: fehlt, vorher: vorherVon(c, tt, kind === 'direkt' && !fehlt ? dateCH(now) : ''), folderId: p.folderId, folderUrl: p.folderUrl, fileUrl: p.fileUrl, snap: captureSnapshot() } });
     } catch (e) {
       busy = false;
       if (e && e.errorCode === 'interaction_in_progress') return;
@@ -5291,7 +5309,7 @@ a.chg { text-decoration: none; }
     state.preisart = snap.preisart || (trimmed(state.vereinbart) ? 'vereinbart' : 'liste');
     state.m2Preis = snap.m2Preis == null ? null : snap.m2Preis;
     state.form = blankForm(); state.parked = park;
-    state.korrektur = { nr: fix.nr, kind: fix.kind, folderId: fix.folderId || null, folderUrl: fix.folderUrl || '', fileUrl: fix.fileUrl || '', einzel: !!fix.einzel, unsig: !!fix.unsig };
+    state.korrektur = { nr: fix.nr, kind: fix.kind, folderId: fix.folderId || null, folderUrl: fix.folderUrl || '', fileUrl: fix.fileUrl || '', einzel: !!fix.einzel, unsig: !!fix.unsig, vorher: fix.vorher || null };
     closeDialog(); renderAll(true); showTab('erfassen');
   }
   function numTxt(v) { return hasVal(v) && isFinite(Number(v)) ? String(round(Number(v), 2)) : ''; }
@@ -5326,7 +5344,8 @@ a.chg { text-decoration: none; }
       // der Preis pro m², mit dem der Auftrag gerechnet wurde
       m2Preis: paKey === 'm2' ? pos.map(function (p) { return numTxt(pv(p, 'Preis pro m²')); }).filter(Boolean)[0] || null : null
     };
-    var fix = { nr: nr, kind: trimmed(ov(r, 'Verkaufsart')) === 'Offerte' ? 'offerte' : 'direkt', folderUrl: trimmed(ov(r, 'Ordner-Link')), fileUrl: trimmed(ov(r, 'Dokument-Link')), einzel: einzelJa(ov(r, 'Einzelpreise')), unsig: sigFehlt(r) };
+    var fix = { nr: nr, kind: trimmed(ov(r, 'Verkaufsart')) === 'Offerte' ? 'offerte' : 'direkt', folderUrl: trimmed(ov(r, 'Ordner-Link')), fileUrl: trimmed(ov(r, 'Dokument-Link')), einzel: einzelJa(ov(r, 'Einzelpreise')), unsig: sigFehlt(r),
+      vorher: vorherVon(snap.customer, { total: Number(betrag) || 0, count: pos.length }, sigFehlt(r) ? '' : serialText(ov(r, SIG_COL))) };
     var alt = JSON.stringify(state), lief = state.korrektur || state.garantieFall;
     ord.sel = null; $('ordDetail').hidden = true; $('ordListView').hidden = false;
     startFix(fix, snap); window.scrollTo(0, 0); parkToast(alt, lief);
@@ -5338,14 +5357,14 @@ a.chg { text-decoration: none; }
     if (name) { try { return await graph('GET', '/me/drive/root:/' + encPath(CONFIG.basePath + '/' + CONFIG.ordersFolder + '/' + name)); } catch (e) { if (e.status !== 404) throw e; } }
     return null;
   }
-  async function runCorrection(kind, signature, ohne) {
+  async function runCorrection(kind, signature, ohne, ueber) {
     if (busy) return; busy = true;
     var k = state.korrektur;
     dialogActions.retry = function () { runSave(kind); };
     var step = 0;
     try {
       if (kind !== k.kind) throw new Error('Falsche Dokumentart für diese Korrektur.');
-      if (signature || ohne) k.signature = signature || null;   // bleibt für einen erneuten Versuch erhalten
+      if (signature || ohne) { k.signature = signature || null; k.ueber = ueber || null; }   // bleibt für einen erneuten Versuch erhalten
       var fehlt = kind === 'direkt' && !k.signature;
       if (!k.dateIso) k.dateIso = new Date().toISOString();
       state.korrektur = k; save();
@@ -5357,15 +5376,21 @@ a.chg { text-decoration: none; }
       var why = fixBlock(function (n) { var i = H.indexOf(n); return i < 0 ? '' : row[i]; });
       if (why) { busy = false; fixBlockedDialog(why + ' Deine Eingabe bleibt erhalten.'); return; }
       if (fehlt) sigSpalte(H);
+      // Unterschrift übernommen: Vertrag und Unterschrift behalten ihr Datum, die Änderung steht als Vermerk darunter
+      var u = k.ueber || null;
+      if (u && !k.alt) {
+        await loadOrders(); if (ord.err) throw new Error(ord.err);
+        if (sigStand(findOrder(k.nr), orderDocData(findOrder(k.nr), k.nr)) !== u.stand) throw new Error('Der Auftrag ' + k.nr + ' ist seit dem Prüfen geändert worden. Bitte schliesse das Fenster und übernimm die Unterschrift nochmals.');
+      }
       await ladeAnzahlungen(H);
       var anz = anzOf(k.nr);
       if (anzSumme(anz) > totals().total + 0.004) throw new Error('Der neue Gesamtbetrag ist kleiner als die Anzahlung von CHF ' + fmt2.format(anzSumme(anz)) + '. Bitte zuerst im Auftrag die Anzahlung ändern.');
 
       step = 1; showSteps(1, '', FIX_STEPS);
       var pos = positions(), tt = totals(), c = state.customer, iE = H.indexOf('Einzelpreise');
-      tt.einzel = iE >= 0 && einzelJa(row[iE]);
-      var pdf = await makePdf({ orderNo: k.nr, kind: kind, dateText: dateCH(now), validUntil: dateCH(addDays(now, firma().gueltigTage || 30)), customer: c, positions: pos, totals: tt,
-        signature: k.signature || null, ohneSig: fehlt, signPlace: trimmed(c.ort) });
+      tt.einzel = u ? u.einzel : iE >= 0 && einzelJa(row[iE]);
+      var pdf = await makePdf({ orderNo: k.nr, kind: kind, dateText: u ? u.dateText : dateCH(now), validUntil: dateCH(addDays(now, firma().gueltigTage || 30)), customer: c, positions: pos, totals: tt,
+        signature: k.signature || null, ohneSig: fehlt, signPlace: trimmed(c.ort), signDate: u ? u.signDate : '', vermerk: u ? vermerkNeu(u, pos, c, dateCH(now)) : null });
       var docName = kind === 'direkt' ? 'Kaufvertrag' : 'Offerte';
       var person = safeName([c.nachname, c.vorname].filter(Boolean).join(' ')) || 'Kunde';
       var fileName = docName + '_' + k.nr + '_' + person.replace(/ /g, '_') + '.pdf';
@@ -5415,6 +5440,7 @@ a.chg { text-decoration: none; }
         'Telefon': trimmed(c.telefon), 'E-Mail': trimmed(c.email), 'Anzahl Produkte': tt.count, 'Fläche m²': tt.area, 'Betrag CHF': tt.total, 'Listenpreis CHF': tt.list, 'Preisart': tt.art,
         'Erfasst am': excelDate(now), 'Dokument-Link': file.webUrl, 'Ordner-Link': folder.webUrl };
       if (kind === 'direkt') map[SIG_COL] = fehlt ? SIG_FEHLT : excelDate(now);
+      if (u) { delete map[SIG_COL]; delete map['Erfasst am']; }
       Object.keys(map).forEach(function (h) { if (H.indexOf(h) < 0) delete map[h]; });
       await writeOrderCells(k.nr, map);
       if (anz.length) { ord.docs = {}; await reloadAfterWrite(k.nr, map); if (ord.err) throw new Error(ord.err); await anzErneuern(k.nr); }
@@ -5422,8 +5448,8 @@ a.chg { text-decoration: none; }
       lastPdf = { blob: pdf, name: fileName };
       busy = false;
       finished({ orderNo: k.nr, kind: kind, fileUrl: file.webUrl, folderUrl: folder.webUrl, name: [c.vorname, c.nachname].filter(Boolean).join(' '), phone: trimmed(c.telefon), mail: trimmed(c.email), totals: tt,
-        title: docName + ' ' + k.nr + ' korrigiert', note: fehlt ? SIG_NOTE : '',
-        fix: { nr: k.nr, kind: kind, unsig: fehlt, folderId: folder.id, folderUrl: folder.webUrl, fileUrl: file.webUrl, einzel: tt.einzel, snap: captureSnapshot() } });
+        title: docName + ' ' + k.nr + ' korrigiert', note: fehlt ? SIG_NOTE : u ? 'Die Unterschrift vom ' + u.signDate + ' ist übernommen.' : '',
+        fix: { nr: k.nr, kind: kind, unsig: fehlt, vorher: vorherVon(c, tt, kind !== 'direkt' || fehlt ? '' : u ? u.signDate : dateCH(now)), folderId: folder.id, folderUrl: folder.webUrl, fileUrl: file.webUrl, einzel: tt.einzel, snap: captureSnapshot() } });
     } catch (e) {
       busy = false;
       if (e && e.errorCode === 'interaction_in_progress') return;
@@ -6397,6 +6423,146 @@ a.chg { text-decoration: none; }
       sigErr('Nicht gespeichert', ((e && e.message) || String(e)) + ' Die Unterschrift ist noch da, du kannst es nochmals versuchen.', function () { saveSign(nr, png, stand); });
     }
   }
+  // ================= Unterschrift übernehmen =================
+  // Kaufvertrag nach der Unterschrift ändern, ohne dass der Kunde nochmals unterschreibt (mündlich vereinbart). Nur solange Kunde, Gesamtbetrag und Anzahl Produkte gleich bleiben.
+  // Im Vertrag steht unter den Unterschriften immer, was wann geändert wurde; der unterschriebene Vertrag bleibt als «Alt_Kaufvertrag_…» im Ordner.
+  // Unterschrift und frühere Vermerke kommen aus dem PDF in OneDrive. Vorher wird geprüft, ob die App genau diesen Vertrag nachbilden kann. Sonst stünde die
+  // Unterschrift unter einem Text, den der Kunde nie gesehen hat (z. B. andere AGB), ohne dass der Vermerk es sagt.
+  var VERMERK_KEY = 'FlyGuard-Vermerk:';
+  // Was beim Übernehmen gleich bleiben muss, und der Tag der Unterschrift (leer = nicht unterschrieben)
+  function vorherVon(c, tt, sig) { return { cust: [c.vorname, c.nachname, c.strasse, c.plz, c.ort].map(trimmed), total: tt.total, count: tt.count, sig: sig || '' }; }
+  // '' = übernehmen möglich, sonst der Grund
+  function ueberGrund(v) {
+    var c = state.customer, t = totals(), n = vorherVon(c, t, '');
+    if (JSON.stringify(n.cust) !== JSON.stringify(v.cust)) return 'Name oder Adresse sind geändert';
+    if (Math.abs(n.total - v.total) > 0.004) return 'der Gesamtbetrag ist geändert (vorher CHF ' + fmt2.format(v.total) + ')';
+    if (n.count !== v.count) return 'die Anzahl Produkte ist geändert (vorher ' + v.count + ')';
+    return '';
+  }
+  // Jede Änderung, die man im Vertrag sieht, eine Zeile pro Produkt: «Pos 8 neu: … (vorher: …)»
+  function vermerkZeilen(u, pos, c) {
+    function mass(x) { return fmt2.format(x).replace(/\.00$/, '') + ' cm'; }
+    function feld(name, v) { return trimmed(v) ? name + ' ' + trimmed(v) : 'ohne ' + name; }
+    function werte(p) {
+      return [p.produkt + (p.lauf === 'Ja' ? ', flache Laufschiene' : ''), trimmed(p.beschreibung) || 'ohne Beschreibung', feld('Gewebe', p.gewebe), feld('Farbe', p.farbe), 'Breite ' + mass(p.breite), 'Höhe ' + mass(p.hoehe),
+        p.art, feld('Bereich', p.bereich), feld('Bemerkung', p.bem)].concat(u.einzel ? ['CHF ' + fmt2.format(p.price)] : []);
+    }
+    var z = [];
+    pos.forEach(function (p, i) {
+      var a = werte(u.pos[i]), n = werte(p), ix = n.map(function (x, k) { return k; }).filter(function (k) { return a[k] !== n[k]; });
+      if (ix.length) z.push('Pos ' + p.pos + ' neu: ' + ix.map(function (k) { return n[k]; }).join(', ') + ' (vorher: ' + ix.map(function (k) { return a[k]; }).join(', ') + ')');
+    });
+    if (trimmed(c.telefon) !== u.tel) z.push('Telefon neu: ' + (trimmed(c.telefon) || 'keines') + ' (vorher: ' + (u.tel || 'keines') + ')');
+    return z;
+  }
+  // Frühere Vermerke bleiben stehen, am gleichen Tag kommt die Zeile dazu
+  function vermerkNeu(u, pos, c, am) {
+    var l = JSON.parse(JSON.stringify(u.vermerk)), z = vermerkZeilen(u, pos, c), e = l[l.length - 1];
+    if (z.length) { if (e && e.am === am) e.z = e.z.concat(z); else l.push({ am: am, z: z }); }
+    return l;
+  }
+  function vermerkTitel(am) { return 'Nach der Unterschrift geändert am ' + am + ', mit dem Kunden mündlich vereinbart'; }
+
+  // Liest ein Kaufvertrag-PDF der App: alle Texte (als Zeichencodes, nur zum Vergleichen), die Unterschrift des Kunden als PNG und die Vermerke
+  async function vertragLesen(buf, nurText) {
+    var b = new Uint8Array(buf), s = '', i;
+    for (i = 0; i < b.length; i += 8192) s += String.fromCharCode.apply(null, b.subarray(i, i + 8192));
+    function muss(m) { if (!m) throw new Error('Das PDF des Kaufvertrags kann nicht gelesen werden.'); return m; }
+    var xr = Number(muss(/startxref\s+(\d+)\s+%%EOF\s*$/.exec(s))[1]), tab = xr + muss(/^xref\s+0 \d+\s+/.exec(s.slice(xr, xr + 40)))[0].length, ende = s.slice(xr);
+    function obj(n) {
+      var o = Number(s.substr(tab + n * 20, 10)), e = s.indexOf('endobj', o), st = s.indexOf('stream', o), hat = st >= 0 && st < e;
+      return { kopf: s.slice(o, hat ? st : e), ab: hat ? st + (s.charAt(st + 6) === '\r' ? 8 : 7) : 0 };
+    }
+    function zahl(t, re) { return Number(muss(re.exec(t))[1]); }
+    async function inhalt(n) {
+      var x = obj(n), d = b.subarray(x.ab, x.ab + zahl(x.kopf, /\/Length (\d+)/));
+      if (!/FlateDecode/.test(x.kopf)) return d;
+      if (typeof DecompressionStream === 'undefined') throw new Error('Dieses Gerät kann die Unterschrift nicht aus dem PDF lesen. Bitte aktualisiere iOS bzw. den Browser.');
+      return new Uint8Array(await new Response(new Blob([d]).stream().pipeThrough(new DecompressionStream('deflate'))).arrayBuffer());
+    }
+    // Bild im PDF in Bildpunkte zurückrechnen (jsPDF speichert jede Zeile mit einem der fünf PNG-Filter)
+    async function bild(n) {
+      var k = obj(n).kopf, w = zahl(k, /\/Width (\d+)/), h = zahl(k, /\/Height (\d+)/), c = /\/DeviceRGB/.test(k) ? 3 : 1, d = await inhalt(n), z = w * c, o = new Uint8Array(z * h), x, y;
+      if (!/\/Predictor 1[0-5]/.test(k)) { muss(d.length === z * h); return { w: w, h: h, d: d, k: k }; }
+      muss(d.length === (z + 1) * h);
+      for (y = 0; y < h; y++) {
+        var f = d[y * (z + 1)];
+        for (x = 0; x < z; x++) {
+          var l = x >= c ? o[y * z + x - c] : 0, u = y ? o[(y - 1) * z + x] : 0, q = x >= c && y ? o[(y - 1) * z + x - c] : 0, p = l + u - q, pl = Math.abs(p - l), pu = Math.abs(p - u), pq = Math.abs(p - q);
+          o[y * z + x] = d[y * (z + 1) + 1 + x] + (f === 1 ? l : f === 2 ? u : f === 3 ? (l + u) >> 1 : f === 4 ? (pl <= pu && pl <= pq ? l : pu <= pq ? u : q) : 0);
+        }
+      }
+      return { w: w, h: h, d: o, k: k };
+    }
+    var seiten = obj(zahl(obj(zahl(ende, /\/Root (\d+) 0 R/)).kopf, /\/Pages (\d+) 0 R/)).kopf, texte = [], sig = '';
+    var kids = muss(/\/Kids \[([^\]]*)\]/.exec(seiten))[1].match(/\d+(?= 0 R)/g) || [];
+    for (i = 0; i < kids.length; i++) {
+      var pg = obj(Number(kids[i])).kopf, roh = await inhalt(zahl(pg, /\/Contents (\d+) 0 R/)), t = '', j;
+      for (j = 0; j < roh.length; j += 8192) t += String.fromCharCode.apply(null, roh.subarray(j, j + 8192));
+      texte = texte.concat(t.match(/(?:<[0-9a-fA-F]*>|\((?:\\.|[^\\)])*\)) Tj/g) || []);
+      // Die Unterschrift des Kunden steht 78 mm vom linken Rand (siehe makePdf), die eigene weiter rechts
+      var re = /([\d.]+) 0 0 ([\d.]+) ([\d.]+) ([\d.]+) cm\s+\/(I\d+) Do/g, m;
+      while (!nurText && (m = re.exec(t))) if (Math.abs(Number(m[3]) - 78 * 72 / 25.4) < 1) {
+        var res = obj(zahl(pg, /\/Resources (\d+) 0 R/)).kopf, g = await bild(zahl(res, new RegExp('/' + m[5] + ' (\\d+) 0 R'))), mk = /\/SMask (\d+) 0 R/.exec(g.k), a = mk ? (await bild(Number(mk[1]))).d : null;
+        muss(/\/DeviceRGB/.test(g.k));
+        var cv = document.createElement('canvas'); cv.width = g.w; cv.height = g.h;
+        var cx = cv.getContext('2d'), im = cx.createImageData(g.w, g.h);
+        for (j = 0; j < g.w * g.h; j++) { im.data[j * 4] = g.d[j * 3]; im.data[j * 4 + 1] = g.d[j * 3 + 1]; im.data[j * 4 + 2] = g.d[j * 3 + 2]; im.data[j * 4 + 3] = a ? a[j] : 255; }
+        cx.putImageData(im, 0, 0); sig = cv.toDataURL('image/png');
+      }
+    }
+    var v = new RegExp('\\(' + VERMERK_KEY + '([A-Za-z0-9+/=]+)\\)').exec(s);
+    return { texte: texte.join('\n'), sig: sig, vermerk: v ? JSON.parse(decodeURIComponent(escape(atob(v[1])))) : [] };
+  }
+  // Unterschriebenen Vertrag holen und prüfen; u = alles, was für den angepassten Vertrag gilt
+  async function sigHolen(k) {
+    if (!ownSig) await loadOwnSig();   // sonst fehlt die eigene Unterschrift, wenn sie auf diesem Gerät noch nicht geladen ist
+    await loadOrders(); if (ord.err) throw new Error(ord.err);
+    var r = findOrder(k.nr); if (!r) throw new Error('Auftrag ' + k.nr + ' wurde im Büro-Excel nicht gefunden.');
+    var why = fixBlock(function (n) { return ov(r, n); }), am = serialText(ov(r, SIG_COL)); if (why) throw new Error(why);
+    if (!am) throw new Error('Laut Büro-Excel ist der Kaufvertrag nicht unterschrieben.');
+    var d = orderDocData(r, k.nr), v = vorherVon(d.cust, d.totals, am), g = ueberGrund(v);
+    if (g) throw new Error('Das geht nicht, ' + g + '. Bitte lass den Kunden nochmals unterschreiben.');
+    var folder = await findOrderFolder(k), kids = folder ? (await graph('GET', '/me/drive/items/' + folder.id + '/children')).value || [] : [];
+    var datei = kids.filter(function (it) { return it.file && it.name.indexOf('Kaufvertrag_' + k.nr + '_') === 0 && /\.pdf$/i.test(it.name); })[0];
+    if (!datei) throw new Error('Der unterschriebene Kaufvertrag wurde im Auftragsordner nicht gefunden.');
+    var f = await fetch((await graph('GET', '/me/drive/items/' + datei.id))['@microsoft.graph.downloadUrl']); if (!f.ok) throw new Error('Der Kaufvertrag konnte nicht geladen werden (Fehler ' + f.status + ').');
+    var alt = await vertragLesen(await f.arrayBuffer());
+    if (!alt.sig) throw new Error('Im Kaufvertrag wurde keine Unterschrift des Kunden gefunden.');
+    var u = { sig: alt.sig, dateText: serialText(ov(r, 'Erfasst am')), signDate: am, vermerk: alt.vermerk, pos: d.pos, tel: d.cust.telefon, stand: sigStand(r, d) };
+    // Nachbilden: gleiche Texte wie im PDF? Einzelpreise so, wie sie im Vertrag stehen (sie lassen sich nachher noch umstellen, der Vertrag bleibt)
+    for (var i = 0; i < 2 && u.einzel === undefined; i++) {
+      var e = i ? !d.totals.einzel : d.totals.einzel, pdf = await makePdf({ kind: 'direkt', orderNo: k.nr, dateText: u.dateText, signDate: am, signPlace: d.cust.ort, customer: d.cust, positions: d.pos,
+        totals: { total: d.totals.total, count: d.totals.count, einzel: e }, signature: u.sig, vermerk: u.vermerk });
+      if ((await vertragLesen(await pdf.arrayBuffer(), true)).texte === alt.texte) u.einzel = e;
+    }
+    if (u.einzel === undefined) throw new Error('Der unterschriebene Vertrag ist nicht mehr auf dem gleichen Stand wie die App, zum Beispiel weil sich Vertragstext, AGB, Firmen- oder Produktangaben seither geändert haben. Bitte lass den Kunden nochmals unterschreiben.');
+    k.vorher = v;
+    return u;
+  }
+  async function sigUebernehmen() {
+    var k = state.korrektur; if (busy || !k) return;
+    if (!k.alt) k.dateIso = null;   // der Vermerk trägt den heutigen Tag
+    busy = true; dialog('<h3>Unterschrift übernehmen</h3><p>Der unterschriebene Kaufvertrag wird geprüft …</p>');
+    try {
+      // Abgebrochen, nachdem der alte Vertrag schon abgelegt war: mit den gemerkten Angaben weitermachen
+      var u = k.alt && k.ueber && k.signature ? Object.assign({ sig: k.signature }, k.ueber) : await sigHolen(k);
+      var c = state.customer, pos = positions(), l = vermerkNeu(u, pos, c, dateCH(k.dateIso ? new Date(k.dateIso) : new Date())), tt = totals(); tt.einzel = u.einzel;
+      await makePdf({ kind: 'direkt', orderNo: k.nr, dateText: u.dateText, signDate: u.signDate, signPlace: trimmed(c.ort), customer: c, positions: pos, totals: tt, signature: u.sig, vermerk: l });   // hat der Vermerk Platz?
+      busy = false;
+      dialog('<h3>Unterschrift übernehmen</h3><p>Die Unterschrift vom ' + esc(u.signDate) + ' bleibt. ' + (l.length ? 'Unter den Unterschriften steht im Vertrag:</p>' +
+        '<div class="verm">' + l.map(function (e) { return '<b>' + esc(vermerkTitel(e.am)) + '</b>' + e.z.map(function (z) { return '<span>' + esc(z) + '</span>'; }).join(''); }).join('') + '</div><p>Übernimm sie nur, wenn der Kunde damit einverstanden ist.</p>' : 'Im Vertrag selbst ändert sich nichts.</p>') +
+        '<div class="acts"><button class="btn primary" data-act="uGo">Übernehmen und speichern</button><button class="btn" data-act="close">Abbrechen</button></div>');
+      dialogActions.uGo = function () { var g = u.sig; delete u.sig; runSave('direkt', g, false, u); };
+    } catch (e) {
+      busy = false;
+      if (e && e.errorCode === 'interaction_in_progress') return;
+      dialog('<h3>Unterschrift nicht übernommen</h3><div class="err-box">' + esc((e && e.message) || String(e)) + '</div><p>Es wurde nichts geändert, deine Eingabe ist noch da.</p>' +
+        '<div class="acts"><button class="btn primary" data-act="uZurueck">Zum Unterschreiben</button><button class="btn" data-act="close">Abbrechen</button></div>');
+      dialogActions.uZurueck = function () { signDialog(totals()); };
+    }
+  }
+
   // Eine Korrektur ersetzt den Kaufvertrag. War er unterschrieben, bleibt er als Beleg im Ordner: «Alt_Kaufvertrag_2026-1_27.12.2026.pdf»
   async function altAblegen(datei, nr, am) {
     for (var n = 1; n <= 20; n++) {
