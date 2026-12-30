@@ -3748,8 +3748,8 @@ a.chg { text-decoration: none; }
   function makeGrid(widths, heights, fn) { return { widths: widths, heights: heights, cells: heights.map(function (h) { return widths.map(function (w) { return Math.round(fn(w, h) / 5) * 5; }); }) }; }
   function range(a, b) { var r = []; for (var x = a; x <= b; x += 10) r.push(x); return r; }
   var DEFAULTS = {
-    zimmer: ['Schlafzimmer', 'Wohnzimmer', 'Esszimmer', 'Küche', 'WC', 'Badezimmer', 'Büro', 'Gamingzimmer', 'Terrasse', 'Sonstiges'],
-    produkte: [{ name: 'Klemmsystem', beschreibung: 'Mit Magnetverschluss', lauf: false }, { name: 'Plissee einflügelig', beschreibung: 'Mit Magnetverschluss', lauf: true },
+    zimmer: ['Schlafzimmer', 'Kinderzimmer', 'Wohnzimmer', 'Esszimmer', 'Küche', 'WC', 'Badezimmer', 'Büro', 'Gamingzimmer', 'Terrasse', 'Sonstiges'],
+    produkte: [{ name: 'Klemmsystem', beschreibung: 'Ohne Magnetverschluss', lauf: false }, { name: 'Plissee einflügelig', beschreibung: 'Mit Magnetverschluss', lauf: true },
       { name: 'Plissee zweiflügelig', beschreibung: 'Mit Magnetverschluss', lauf: true }, { name: 'Plissee zweiflügelig, Mitte schliessend', beschreibung: 'Mit Magnetverschluss', lauf: true }],
     farben: ['Weiss', 'Anthrazit', 'Sonstige'],
     gewebe: ['Normal', 'Pollenschutz'],
@@ -3762,7 +3762,7 @@ a.chg { text-decoration: none; }
       tuer: makeGrid(range(80, 200), range(200, 260), function (w, h) { return 500 + 37.5 * (w - 90) / 10 + 15 * (h - 210) / 10; })
     }
   };
-  var APP_VERSION = '29.12.2026 · 8k';
+  var APP_VERSION = '30.12.2026 · 8l';
   var KEY_STATE = 'flyguard-erfassung-v1', KEY_MASTER = 'flyguard-stammdaten-v2';
   // «lauf» (flache Laufschiene: 'Ja' / 'Nein' / '') hat kein Eingabefeld, sondern den Ja/Nein-Schalter
   // Tiefe wird seit 7h nicht mehr erfasst (alte Aufträge behalten ihre Tiefe im Excel)
@@ -5752,6 +5752,11 @@ a.chg { text-decoration: none; }
   function sendLink(open, serial, attr, chg) {
     return open && terminAhead(serial) ? '<span class="lnks"><button class="chg" data-ordact="tSend"' + attr + '>senden</button>' + chg + '</span>' : chg;
   }
+  // Fläche eines Produkts in m², aus den Massen gerechnet wie beim Erfassen; ohne Masse der Wert aus dem Büro-Excel
+  function posArea(p) {
+    var b = Number(pv(p, 'Breite cm')) || 0, h = Number(pv(p, 'Höhe cm')) || 0;
+    return b > 0 && h > 0 ? round(b * h / 10000, 4) : Number(pv(p, 'Fläche m²')) || 0;
+  }
   function renderDetail() {
     var r = findOrder(ord.sel), box = $('ordDetail');
     if (!r) { closeOrder(); return; }
@@ -5782,18 +5787,18 @@ a.chg { text-decoration: none; }
       .sort(function (a, b) { return (Number(pv(a, 'Pos')) || 0) - (Number(pv(b, 'Pos')) || 0); });
     var prodHtml = '';
     if (pos.length) {
-      var pOpen = detProdOpen();
+      var pOpen = detProdOpen(), flaeche = pos.reduce(function (s, p) { return s + posArea(p); }, 0);
       prodHtml = '<section class="card"><div class="card-b"><button class="d-fold' + (pOpen ? ' open' : '') + '" data-ordact="prodFold" aria-expanded="' + pOpen + '">' +
         '<span class="d-h" role="heading" aria-level="3">Produkte</span><span class="cnt">' + pos.length + '</span>' + ICON_CHEV_DOWN + '</button>' +
         (pOpen ? '<div>' + pos.map(function (p) {
           var masse = [pv(p, 'Breite cm'), pv(p, 'Höhe cm')].filter(hasVal).join(' × ');
           var kv = [['Produkt', trimmed(pv(p, 'Produkt'))], ['Laufschiene', trimmed(pv(p, 'Flache Laufschiene')) === 'Ja' ? 'flach' : ''],
-            ['Farbe', trimmed(pv(p, 'Farbe'))], ['Gewebe', trimmed(pv(p, 'Gewebe'))], ['Masse', masse ? masse + ' cm' : ''],
+            ['Farbe', trimmed(pv(p, 'Farbe'))], ['Gewebe', trimmed(pv(p, 'Gewebe'))], ['Masse', masse ? masse + ' cm' : ''], ['Fläche', posArea(p) ? fmt2.format(posArea(p)) + ' m²' : ''],
             ['Preis', hasVal(pv(p, 'Preis CHF')) ? 'CHF ' + fmt2.format(Number(pv(p, 'Preis CHF'))) : ''], ['Bemerkung', trimmed(pv(p, 'Bemerkung'))]]
             .filter(function (x) { return x[1]; });
           return '<div class="d-prod"><b>' + esc(pv(p, 'Pos')) + '. ' + esc(trimmed(pv(p, 'Bereich')) || '–') + '</b>' +
             '<div class="d-kv">' + kv.map(function (x) { return span(x[0]) + span(x[1]); }).join('') + '</div></div>';
-        }).join('') + '</div>' : '') + '</div></section>';
+        }).join('') + (flaeche ? '<div class="d-prod"><div class="d-row"><span>Gesamtfläche</span><span class="v">' + fmt2.format(flaeche) + ' m²</span></div></div>' : '') + '</div>' : '') + '</div></section>';
     }
 
     // Ablauf: Offerte, dann die Auftragsschritte
