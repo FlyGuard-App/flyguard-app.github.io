@@ -3776,7 +3776,7 @@ a.chg { text-decoration: none; }
       tuer: makeGrid(range(80, 200), range(200, 260), function (w, h) { return 500 + 37.5 * (w - 90) / 10 + 15 * (h - 210) / 10; })
     }
   };
-  var APP_VERSION = '30.12.2026 · 8v';
+  var APP_VERSION = '30.12.2026 · 8w';
   var KEY_STATE = 'flyguard-erfassung-v1', KEY_MASTER = 'flyguard-stammdaten-v2';
   // «lauf» (flache Laufschiene: 'Ja' / 'Nein' / '') hat kein Eingabefeld, sondern den Ja/Nein-Schalter
   // Tiefe wird seit 7h nicht mehr erfasst (alte Aufträge behalten ihre Tiefe im Excel)
@@ -6221,10 +6221,10 @@ a.chg { text-decoration: none; }
   // Bereich (als Abkürzung) und Bemerkung darunter bleiben immer deutsch: Der Lieferant schreibt sie so auf das Produkt, damit man sieht, wohin es gehört. Das Seitenprofil ist bei allen Produkten gleich.
   var BF_PROFIL = '1.7';   // cm
   var BF_TXT = {
-    de: { titel: 'Massblatt für Plissee-Systeme', sprache: 'Deutsch', objekt: 'Objekt', schiene: 'Flache Laufschiene', silber: 'silber', wie: 'wie Rahmen', magnet: 'Magnetisch', ohne: 'Ohne Magnet',
+    de: { titel: 'Massblatt für Plissee-Systeme', sprache: 'Deutsch', objekt: 'Objekt', schiene: 'Flache Laufschiene', silber: 'silber', wie: 'wie Rahmen', magnet: 'Magnetisch', ohne: 'Normal',
       bitte: ['Bitte alle Ecken abdecken oder uns die Teile zum Abdecken mitsenden.', 'Wir würden es schätzen, wenn der Text aus der Spalte «Bereich» auf der Verpackung jedes Produkts steht.'],
       kopf: ['Nr.', 'Produkt', 'Bereich', 'Breite\n(cm)', 'Höhe\n(cm)', 'Seiten-\nprofil (cm)', 'Verschluss', 'Gewebe', 'Farbe', 'Bild'] },
-    tr: { titel: 'Plise Sineklik Ölçü Formu', sprache: 'Türkçe', objekt: 'Proje', schiene: 'Alçak ray', silber: 'gümüş', wie: 'çerçeve renginde', magnet: 'Mıknatıslı', ohne: 'Mıknatıssız',
+    tr: { titel: 'Plise Sineklik Ölçü Formu', sprache: 'Türkçe', objekt: 'Proje', schiene: 'Alçak ray', silber: 'gümüş', wie: 'çerçeve renginde', magnet: 'Mıknatıslı', ohne: 'Normal',
       bitte: ['Lütfen tüm köşeleri kapatın veya kapatmak için gerekli parçaları bize gönderin.', 'Her ürünün ambalajının üzerine «Alan» sütunundaki yazıyı yazarsanız seviniriz.'],
       kopf: ['No', 'Ürün', 'Alan', 'Genişlik\n(cm)', 'Yükseklik\n(cm)', 'Yan profil\n(cm)', 'Kapanış', 'Sineklik tülü', 'Renk', 'Görsel'] }
   };
