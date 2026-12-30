@@ -117,7 +117,7 @@ select.in { padding-right: 34px; text-overflow: ellipsis;
   background-image: linear-gradient(45deg, transparent 50%, var(--muted) 50%), linear-gradient(135deg, var(--muted) 50%, transparent 50%);
   background-position: calc(100% - 17px) 21px, calc(100% - 12px) 21px; background-size: 5px 5px; background-repeat: no-repeat; }
 textarea.in { min-height: 64px; resize: vertical; }
-.in.err { border-color: var(--danger); background: var(--danger-soft); }
+.in.err { border-color: var(--danger); background-color: var(--danger-soft); }
 .hint { font-size: var(--t-klein); color: var(--danger); }
 .hint:empty { display: none; }
 .unit { position: relative; }
@@ -264,6 +264,7 @@ input[type="date"].in { height: 48px; }
 .d-prod + .btn, .d-prod + .acts-row { margin-top: 12px; }
 .dlg.best .d-prod:first-child { border-top: 1px solid var(--line); padding-top: 12px; }
 .b-zwei .btn { padding: 0 6px; }
+.b-form { margin-top: 8px; }
 .d-kv .vor { display: block; font-style: normal; color: var(--muted); }
 /* Platz für den Rahmen um das aktive Feld */
 .dlg.best .dlg-top { margin: 0 -6px; padding: 0 6px; }
@@ -445,6 +446,7 @@ a.chg { text-decoration: none; }
         <div class="lauf" id="laufWrap" hidden><span id="laufLbl">Flache Laufschiene</span>
           <div class="seg" role="group" aria-labelledby="laufLbl"><button type="button" data-lauf="Nein" aria-pressed="false">Nein</button><button type="button" data-lauf="Ja" aria-pressed="false">Ja</button></div>
         </div>
+        <div class="field" id="laufFarbeWrap" hidden><label for="fLaufFarbe">Farbe der Laufschiene</label><select class="in" id="fLaufFarbe"><option value="">Wählen</option><option>Silber</option><option>Wie Rahmen</option></select></div>
         <div class="grid2">
           <div class="field"><label for="fFarbe">Farbe</label><select class="in" id="fFarbe"></select></div>
           <div class="field"><label for="fGewebe">Gewebe</label><select class="in" id="fGewebe"></select></div>
@@ -3773,12 +3775,12 @@ a.chg { text-decoration: none; }
       tuer: makeGrid(range(80, 200), range(200, 260), function (w, h) { return 500 + 37.5 * (w - 90) / 10 + 15 * (h - 210) / 10; })
     }
   };
-  var APP_VERSION = '30.12.2026 · 8n';
+  var APP_VERSION = '30.12.2026 · 8o';
   var KEY_STATE = 'flyguard-erfassung-v1', KEY_MASTER = 'flyguard-stammdaten-v2';
   // «lauf» (flache Laufschiene: 'Ja' / 'Nein' / '') hat kein Eingabefeld, sondern den Ja/Nein-Schalter
   // Tiefe wird seit 7h nicht mehr erfasst (alte Aufträge behalten ihre Tiefe im Excel)
-  var FIELDS = ['zimmer', 'zusatz', 'produkt', 'lauf', 'farbe', 'farbeText', 'gewebe', 'breite', 'hoehe', 'bem'];
-  var INPUT_ID = { zimmer: 'fZimmer', zusatz: 'fZusatz', produkt: 'fProdukt', farbe: 'fFarbe', farbeText: 'fFarbeText', gewebe: 'fGewebe', breite: 'fBreite', hoehe: 'fHoehe', bem: 'fBem' };
+  var FIELDS = ['zimmer', 'zusatz', 'produkt', 'lauf', 'laufFarbe', 'farbe', 'farbeText', 'gewebe', 'breite', 'hoehe', 'bem'];
+  var INPUT_ID = { zimmer: 'fZimmer', zusatz: 'fZusatz', produkt: 'fProdukt', laufFarbe: 'fLaufFarbe', farbe: 'fFarbe', farbeText: 'fFarbeText', gewebe: 'fGewebe', breite: 'fBreite', hoehe: 'fHoehe', bem: 'fBem' };
   var INPUT_FIELDS = FIELDS.filter(function (k) { return INPUT_ID[k]; });
   var CUST_FIELDS = ['vorname', 'nachname', 'strasse', 'plz', 'ort', 'telefon', 'email'];
 
@@ -3813,6 +3815,10 @@ a.chg { text-decoration: none; }
   function laufWaehlbar(name) { var p = productOf(name); return !!(p && p.lauf); }
   // Wert für Excel und Dokument: bei Produkten ohne Schalter leer
   function laufWert(e) { return laufWaehlbar(e.produkt) ? (e.lauf === 'Ja' ? 'Ja' : 'Nein') : ''; }
+  // Farbe der flachen Laufschiene, für den Lieferanten: 'Silber' oder 'Wie Rahmen'
+  function laufFarbeWert(e) { return laufWert(e) === 'Ja' ? trimmed(e.laufFarbe) : ''; }
+  function laufFarbeTxt(v) { v = trimmed(v); return v ? v.charAt(0).toLowerCase() + v.slice(1) : ''; }
+  function laufTxt(ja, farbe) { return trimmed(ja) === 'Ja' ? ['flach', laufFarbeTxt(farbe)].filter(Boolean).join(', ') : ''; }
   function farbeLabel(e) { return e.farbe === 'Sonstige' ? (trimmed(e.farbeText) || 'Sonstige') : (e.farbe || ''); }
   function bereich(e) { var z = e.zimmer || '', zu = trimmed(e.zusatz); if (!z || z === 'Sonstiges') return zu; return zu ? z + ', ' + zu : z; }
 
@@ -3848,6 +3854,7 @@ a.chg { text-decoration: none; }
     if (e.zimmer === 'Sonstiges' && !trimmed(e.zusatz)) out.push('Bezeichnung');
     if (!e.produkt || !productOf(e.produkt)) out.push('Produkt');
     else if (laufWaehlbar(e.produkt) && e.lauf !== 'Ja' && e.lauf !== 'Nein') out.push('Laufschiene');
+    else if (laufWert(e) === 'Ja' && !laufFarbeWert(e)) out.push('Farbe der Laufschiene');
     if (!e.farbe) out.push('Farbe');
     else if (e.farbe === 'Sonstige' && !trimmed(e.farbeText)) out.push('Farbwunsch');
     if (!e.gewebe) out.push('Gewebe');
@@ -3872,7 +3879,7 @@ a.chg { text-decoration: none; }
   var state = null;
   // Produkt, Laufschiene, Farbe und Gewebe kommen vom vorherigen Produkt; beim ersten ist das Gewebe «Normal» (erster Eintrag)
   function emptyForm(carry) {
-    return { zimmer: '', zusatz: '', produkt: carry ? carry.produkt : '', lauf: carry ? (carry.lauf || '') : '', farbe: carry ? carry.farbe : '', farbeText: carry ? (carry.farbeText || '') : '',
+    return { zimmer: '', zusatz: '', produkt: carry ? carry.produkt : '', lauf: carry ? (carry.lauf || '') : '', laufFarbe: carry ? (carry.laufFarbe || '') : '', farbe: carry ? carry.farbe : '', farbeText: carry ? (carry.farbeText || '') : '',
       gewebe: carry && carry.gewebe ? carry.gewebe : (master.gewebe[0] || ''), breite: '', hoehe: '', bem: '' };
   }
   // preisart = 'liste' | 'm2' | 'vereinbart'; vereinbart = mit dem Kunden ausgehandelter Preis (Text wie eingetippt);
@@ -4090,7 +4097,7 @@ a.chg { text-decoration: none; }
     var f = state.form, c = calc(f), editing = !!state.editId;
     if (syncInputs) INPUT_FIELDS.forEach(function (k) { $(INPUT_ID[k]).value = f[k] || ''; });
     var lw = laufWaehlbar(f.produkt);
-    $('laufWrap').hidden = !lw;
+    $('laufWrap').hidden = !lw; $('laufFarbeWrap').hidden = laufWert(f) !== 'Ja';
     Array.prototype.forEach.call($('laufWrap').querySelectorAll('[data-lauf]'), function (b) { b.setAttribute('aria-pressed', String(lw && f.lauf === b.dataset.lauf)); });
     $('pform').classList.toggle('editing', editing);
     $('formHead').hidden = !editing;
@@ -4120,7 +4127,7 @@ a.chg { text-decoration: none; }
       // Bezeichnung gibt es nur bei «Sonstiges»; bei einem anderen Bereich wird sie geleert
       if (k === 'zimmer') { if (el.value !== 'Sonstiges') { state.form.zusatz = ''; $('fZusatz').value = ''; touched.zusatz = false; } }
       // Laufschiene: bei Plissee vorbelegt mit «Nein», bei Produkten ohne Schalter leer
-      if (k === 'produkt') { if (!laufWaehlbar(el.value)) state.form.lauf = ''; else if (state.form.lauf !== 'Ja') state.form.lauf = 'Nein'; }
+      if (k === 'produkt') { if (!laufWaehlbar(el.value)) { state.form.lauf = state.form.laufFarbe = ''; $('fLaufFarbe').value = ''; } else if (state.form.lauf !== 'Ja') state.form.lauf = 'Nein'; }
       renderForm(false); save();
     });
     el.addEventListener('blur', function () { touched[k] = true; renderForm(false); });
@@ -4152,7 +4159,7 @@ a.chg { text-decoration: none; }
       var c = calc(e), miss = missing(e), name = bereich(e) || 'Ohne Bezeichnung';
       var sub = miss.length ? '<span class="sub w">⚠ Unvollständig: ' + esc(miss.join(', ')) + '</span>'
         : (c.r && c.r.outside ? '<span class="sub w">⚠ ausserhalb Raster · CHF ' + fmt2.format(c.price) + ' bitte prüfen</span>'
-        : '<span class="sub">' + esc([e.produkt, laufWert(e) === 'Ja' ? 'flache Laufschiene' : '', farbeLabel(e), e.gewebe ? 'Gewebe ' + e.gewebe : ''].filter(Boolean).join(' · ')) + ' · ' + esc(e.breite) + ' × ' + esc(e.hoehe) + ' cm · CHF ' + fmt2.format(c.price) + '</span>');
+        : '<span class="sub">' + esc([e.produkt, laufWert(e) === 'Ja' ? ['flache Laufschiene', laufFarbeTxt(e.laufFarbe)].filter(Boolean).join(' ') : '', farbeLabel(e), e.gewebe ? 'Gewebe ' + e.gewebe : ''].filter(Boolean).join(' · ')) + ' · ' + esc(e.breite) + ' × ' + esc(e.hoehe) + ' cm · CHF ' + fmt2.format(c.price) + '</span>');
       var m2 = c.area != null ? fmt2.format(c.area) + ' <small>m²</small>' : '<small>–</small>';
       return '<button class="row' + (e.id === state.editId ? ' active' : '') + '" data-id="' + e.id + '"><span class="num">' + (i + 1) + '</span>' +
         '<span class="txt"><span class="ttl">' + esc(name) + '</span>' + sub + '</span><span class="m2">' + m2 + '</span>' + ICON_CHEV + '</button>';
@@ -4235,7 +4242,7 @@ a.chg { text-decoration: none; }
       var c = calc(e);
       var area = c.area != null ? round(c.area, 4) : null;
       return { pos: i + 1, zimmer: e.zimmer, zusatz: trimmed(e.zusatz), bereich: bereich(e), produkt: e.produkt, beschreibung: beschreibungFor(e.produkt), farbe: farbeLabel(e),
-        lauf: laufWert(e), gewebe: trimmed(e.gewebe),
+        lauf: laufWert(e), laufFarbe: laufFarbeWert(e), gewebe: trimmed(e.gewebe),
         breite: c.b.ok ? c.b.val : null, hoehe: c.h.ok ? c.h.val : null, tiefe: null,
         area: area, price: c.price != null ? round(c.price, 2) : null, bem: trimmed(e.bem),
         art: c.r ? c.r.art : '', feld: c.r ? c.r.feld : '', outside: !!(c.r && c.r.outside) };
@@ -4358,7 +4365,7 @@ a.chg { text-decoration: none; }
         var pr = master.produkte, gw = master.gewebe;
         state.elements = [
           { id: 'm1', zimmer: 'Schlafzimmer', zusatz: '', produkt: pr[0].name, lauf: 'Nein', farbe: master.farben[0], gewebe: gw[0], breite: '120', hoehe: '140', bem: '' },
-          { id: 'm2', zimmer: 'Wohnzimmer', zusatz: '', produkt: pr[pr.length - 1].name, lauf: 'Ja', farbe: master.farben[0], gewebe: gw[gw.length - 1], breite: '160', hoehe: '215', bem: '' },
+          { id: 'm2', zimmer: 'Wohnzimmer', zusatz: '', produkt: pr[pr.length - 1].name, lauf: 'Ja', laufFarbe: 'Silber', farbe: master.farben[0], gewebe: gw[gw.length - 1], breite: '160', hoehe: '215', bem: '' },
           { id: 'm3', zimmer: 'Küche', zusatz: '', produkt: pr[Math.min(1, pr.length - 1)].name, lauf: 'Nein', farbe: master.farben[0], gewebe: gw[0], breite: '80', hoehe: '120', bem: 'Fenstergriff beachten' }
         ];
         if (!trimmed(cust.nachname)) cust = { vorname: 'Anna', nachname: 'Muster', strasse: 'Musterweg 12', plz: '8000', ort: 'Zürich', telefon: '079 123 45 67' };
@@ -5164,7 +5171,7 @@ a.chg { text-decoration: none; }
   function posRow(nr, q, PH) {
     var pr = {
       'Auftragsnr': nr, 'Pos': q.pos, 'Zimmer': q.zimmer, 'Zusatzbezeichnung': q.zusatz, 'Bereich': q.bereich, 'Produkt': q.produkt,
-      'Flache Laufschiene': q.lauf, 'Farbe': q.farbe, 'Gewebe': q.gewebe, 'Breite cm': q.breite, 'Höhe cm': q.hoehe, 'Tiefe cm': q.tiefe == null ? '' : q.tiefe,
+      'Flache Laufschiene': q.lauf, 'Laufschiene Farbe': q.laufFarbe || '', 'Farbe': q.farbe, 'Gewebe': q.gewebe, 'Breite cm': q.breite, 'Höhe cm': q.hoehe, 'Tiefe cm': q.tiefe == null ? '' : q.tiefe,
       'Fläche m²': q.area, 'Preis pro m²': q.m2 != null ? q.m2 : '', 'Preis CHF': q.price, 'Bemerkung': q.bem, 'Art': q.art, 'Rasterfeld': q.feld,
       'Preishinweis': q.outside ? 'ausserhalb Raster – bitte prüfen' : ''
     };
@@ -5296,7 +5303,7 @@ a.chg { text-decoration: none; }
     var fa = trimmed(bv(p, 'Farbe')), ft = '';
     if (fa && master.farben.indexOf(fa) < 0) { ft = fa; fa = 'Sonstige'; }
     var lauf = trimmed(bv(p, 'Flache Laufschiene'));
-    return { id: uid(), zimmer: z, zusatz: zu, produkt: trimmed(bv(p, 'Produkt')), lauf: lauf === 'Ja' || lauf === 'Nein' ? lauf : '', farbe: fa, farbeText: ft,
+    return { id: uid(), zimmer: z, zusatz: zu, produkt: trimmed(bv(p, 'Produkt')), lauf: lauf === 'Ja' || lauf === 'Nein' ? lauf : '', laufFarbe: trimmed(bv(p, 'Laufschiene Farbe')), farbe: fa, farbeText: ft,
       gewebe: trimmed(bv(p, 'Gewebe')), breite: numTxt(bv(p, 'Breite cm')), hoehe: numTxt(bv(p, 'Höhe cm')), bem: trimmed(bv(p, 'Bemerkung')) };
   }
   // Aus dem Reiter «Aufträge»
@@ -5806,7 +5813,7 @@ a.chg { text-decoration: none; }
         '<span class="d-h" role="heading" aria-level="3">Produkte</span><span class="cnt">' + pos.length + '</span>' + ICON_CHEV_DOWN + '</button>' +
         (pOpen ? '<div>' + pos.map(function (p) {
           var masse = [pv(p, 'Breite cm'), pv(p, 'Höhe cm')].filter(hasVal).join(' × ');
-          var kv = [['Produkt', trimmed(pv(p, 'Produkt'))], ['Laufschiene', trimmed(pv(p, 'Flache Laufschiene')) === 'Ja' ? 'flach' : ''],
+          var kv = [['Produkt', trimmed(pv(p, 'Produkt'))], ['Laufschiene', laufTxt(pv(p, 'Flache Laufschiene'), pv(p, 'Laufschiene Farbe'))],
             ['Farbe', trimmed(pv(p, 'Farbe'))], ['Gewebe', trimmed(pv(p, 'Gewebe'))], ['Masse', masse ? masse + ' cm' : ''], ['Fläche', posArea(p) ? fmt2.format(posArea(p)) + ' m²' : ''],
             ['Preis', hasVal(pv(p, 'Preis CHF')) ? 'CHF ' + fmt2.format(Number(pv(p, 'Preis CHF'))) : ''], ['Bemerkung', trimmed(pv(p, 'Bemerkung'))]]
             .filter(function (x) { return x[1]; });
@@ -5955,7 +5962,7 @@ a.chg { text-decoration: none; }
     } catch (e) { ord.docs[nr] = { err: e.status === 404 ? 'Der Auftragsordner wurde in OneDrive nicht gefunden.' : (e && e.message) || String(e) }; }
     renderDocs(nr);
   }
-  var DOC_ORDER = ['offerte', 'direkt', 'bestaetigung', 'quittung', 'anzahlung', 'rechnung', 'mahnung'];
+  var DOC_ORDER = ['offerte', 'direkt', 'bestaetigung', 'quittung', 'anzahlung', 'rechnung', 'mahnung', 'bestellung'];
   function docsOf(nr) {
     var r = findOrder(nr), d = ord.docs[nr]; if (!r || !d || !d.files) return [];
     var ms = Number(ov(r, 'Mahnstufe')) || 0, anz = anzOf(nr);
@@ -5967,6 +5974,9 @@ a.chg { text-decoration: none; }
         if (quit ? !anzDa(x) || !/^(Bar|TWINT)$/.test(trimmed(x['Bezahlt mit'])) : !hasVal(x['Rechnung vom'])) return null;
         return { id: f.id, name: f.name, url: f.webUrl, kind: quit ? 'quittung' : 'anzahlung', stufe: 0, n: zN, betrag: Number(x['Betrag CHF']) || 0, dokNr: anzDokNr(nr, zN), label: z[1], date: fromSerial(quit ? x['Erhalten am'] : x['Rechnung vom']) };
       }
+      // Bestellformular für den Lieferanten, geht nie an den Kunden
+      var bf = /^Bestellformular_.+_(Türkisch|Deutsch)\.pdf$/i.exec(nm);
+      if (bf) return { id: f.id, name: f.name, url: f.webUrl, kind: 'bestellung', stufe: 0, n: bf[1] === 'Deutsch' ? 1 : 0, sprache: bf[1], label: 'Bestellformular', date: new Date((f.fileSystemInfo && f.fileSystemInfo.lastModifiedDateTime) || f.lastModifiedDateTime) };
       var m = /^(Offerte|Kaufvertrag|Auftragsbestätigung|Rechnung|Mahnung)_(?:([1-3])_)?/.exec(nm); if (!m) return null;
       var kind = { 'Offerte': 'offerte', 'Kaufvertrag': 'direkt', 'Auftragsbestätigung': 'bestaetigung', 'Rechnung': 'rechnung', 'Mahnung': 'mahnung' }[m[1]], st = Number(m[2]) || 0;
       if (kind === 'bestaetigung' && trimmed(ov(r, 'Offertenstatus')) !== 'Angenommen') return null;
@@ -5983,8 +5993,8 @@ a.chg { text-decoration: none; }
     if (!d.files) return '<p class="fine">Wird geladen …</p>';
     if (!list.length) return '<p class="fine">Noch keine Dokumente im Ordner.</p>';
     return '<div>' + list.map(function (x) {
-      return '<div class="step-row"><span class="lbl">' + esc(x.label) + (x.n > 1 ? ' ' + esc(x.dokNr) : '') + '<small>' + dateCH(x.date) + '</small></span><span class="lnks"><a class="chg" href="' + esc(x.url) + '" target="_blank" rel="noopener">öffnen</a>' +
-        '<button class="chg" data-ordact="docSend" data-id="' + esc(x.id) + '">senden</button></span></div>';
+      return '<div class="step-row"><span class="lbl">' + esc(x.label) + (x.n > 1 ? ' ' + esc(x.dokNr) : '') + '<small>' + (x.sprache ? x.sprache + ', ' : '') + dateCH(x.date) + '</small></span><span class="lnks"><a class="chg" href="' + esc(x.url) + '" target="_blank" rel="noopener">öffnen</a>' +
+        '<button class="chg" data-ordact="' + (x.kind === 'bestellung' ? 'bfTeil' : 'docSend') + '" data-id="' + esc(x.id) + '">' + (x.kind === 'bestellung' ? 'teilen' : 'senden') + '</button></span></div>';
     }).join('') + einzelRow(nr) + '</div>';
   }
   // ================= Bestellung beim Lieferanten =================
@@ -5992,7 +6002,7 @@ a.chg { text-decoration: none; }
   // Der Vertrag (PDF, Unterschrift, Preis) und alle Dokumente für den Kunden bleiben, wie sie sind. Der Auftrag zeigt unter «Produkte» immer das Aufgenommene,
   // die angepasste Bestellung steht im Fenster «Anpassung ansehen».
   var BEST = { 'Produkt': 'Bestellung Produkt', 'Flache Laufschiene': 'Bestellung Laufschiene', 'Farbe': 'Bestellung Farbe', 'Gewebe': 'Bestellung Gewebe',
-    'Breite cm': 'Bestellung Breite cm', 'Höhe cm': 'Bestellung Höhe cm', 'Bemerkung': 'Bestellung Bemerkung' }, BEST_K = Object.keys(BEST), BEST_OHNE = '–';
+    'Breite cm': 'Bestellung Breite cm', 'Höhe cm': 'Bestellung Höhe cm', 'Bemerkung': 'Bestellung Bemerkung', 'Laufschiene Farbe': 'Bestellung Laufschiene Farbe' }, BEST_K = Object.keys(BEST), BEST_OHNE = '–';
   // Wert für die Bestellung, sonst der aus dem Vertrag
   function bv(p, k) { var v = BEST[k] ? pv(p, BEST[k]) : ''; return !hasVal(v) ? pv(p, k) : trimmed(v) === BEST_OHNE ? '' : v; }
   function massTxt(b, h) { var t = [b, h].filter(hasVal).join(' × '); return t ? t + ' cm' : ''; }
@@ -6002,11 +6012,11 @@ a.chg { text-decoration: none; }
       (ov(r, 'Verkaufsart') !== 'Offerte' || trimmed(ov(r, 'Offertenstatus')) === 'Angenommen');
   }
   function bestAngepasst(pos) { return pos.some(function (p) { return BEST_K.some(function (k) { return !sameVal(bv(p, k), pv(p, k)); }); }); }
-  // Unter «Produkte»: anpassen, bis bestellt ist; ansehen, sobald etwas angepasst ist (auch danach)
+  // Unter «Produkte»: anpassen, bis bestellt ist; ansehen, sobald etwas angepasst ist (auch danach); Bestellformular, sobald der Auftrag fest ist
   function bestKnoepfe(r, pos) {
     var a = bestOffen(r), z = bestAngepasst(pos), kl = a && z ? 'btn' : 'btn small';
     var html = (a ? '<button class="' + kl + '" data-ordact="best">Bestellung anpassen</button>' : '') + (z ? '<button class="' + kl + '" data-ordact="bestZeig">Anpassung ansehen</button>' : '');
-    return a && z ? '<div class="acts-row b-zwei">' + html + '</div>' : html;
+    return (a && z ? '<div class="acts-row b-zwei">' + html + '</div>' : html) + (bestFest(r) ? '<button class="btn small b-form" data-ordact="bForm">Bestellformular erstellen</button>' : '');
   }
   // Die ganze Bestellung für den Lieferanten; bei Geändertem steht darunter, was aufgenommen wurde
   function bestZeigen(nr) {
@@ -6019,7 +6029,7 @@ a.chg { text-decoration: none; }
         if (neu || alt !== neu) kv.push('<span>' + l + '</span><span>' + esc(neu || '–') + (alt !== neu && !still ? '<i class="vor">vorher ' + esc(alt || 'leer') + '</i>' : '') + '</span>');
       }
       function feld(l) { zeile(l, function (v) { return trimmed(v(p, l)); }); }
-      feld('Produkt'); zeile('Laufschiene', function (v) { return trimmed(v(p, 'Flache Laufschiene')) === 'Ja' ? 'flach' : ''; }, !trimmed(pv(p, 'Flache Laufschiene')));
+      feld('Produkt'); zeile('Laufschiene', function (v) { return laufTxt(v(p, 'Flache Laufschiene'), v(p, 'Laufschiene Farbe')); }, !trimmed(pv(p, 'Flache Laufschiene')));
       feld('Farbe'); feld('Gewebe'); zeile('Masse', function (v) { return massTxt(v(p, 'Breite cm'), v(p, 'Höhe cm')); });
       if (posArea(p, bv)) kv.push('<span>Fläche</span><span>' + fmt2.format(posArea(p, bv)) + ' m²</span>');
       feld('Bemerkung');
@@ -6031,7 +6041,8 @@ a.chg { text-decoration: none; }
   function bestWerte(p, e) {
     var b = parseCm(e.breite), h = parseCm(e.hoehe), l0 = trimmed(pv(p, 'Flache Laufschiene')), l = productOf(e.produkt) ? laufWert(e) : l0;
     if (l === 'Nein' && !l0 && e.produkt === trimmed(pv(p, 'Produkt'))) l = '';
-    return { 'Produkt': e.produkt, 'Flache Laufschiene': l, 'Farbe': farbeLabel(e), 'Gewebe': e.gewebe, 'Breite cm': b.ok ? b.val : '', 'Höhe cm': h.ok ? h.val : '', 'Bemerkung': trimmed(e.bem) };
+    return { 'Produkt': e.produkt, 'Flache Laufschiene': l, 'Farbe': farbeLabel(e), 'Gewebe': e.gewebe, 'Breite cm': b.ok ? b.val : '', 'Höhe cm': h.ok ? h.val : '', 'Bemerkung': trimmed(e.bem),
+      'Laufschiene Farbe': l === 'Ja' ? trimmed(e.laufFarbe) : '' };
   }
   function bestAnders(p, e) { var w = bestWerte(p, e); return BEST_K.filter(function (k) { return !sameVal(w[k], pv(p, k)); }); }
   // Zuerst alle Produkte untereinander, wie bei «Erfassen»; ein Tipp öffnet das Produkt mit allen Feldern. Ins Excel kommt alles zusammen mit «Speichern».
@@ -6048,6 +6059,7 @@ a.chg { text-decoration: none; }
       function mass(k, name, spalte) { var x = parseCm(e[k]); if (!x.ok && !(x.empty && !hasVal(pv(p, spalte)))) out[k] = name + ': ' + (x.empty ? 'fehlt' : x.msg); }
       mass('breite', 'Breite', 'Breite cm'); mass('hoehe', 'Höhe', 'Höhe cm');
       if (e.farbe === 'Sonstige' && !trimmed(e.farbeText) && trimmed(pv(p, 'Farbe')) !== 'Sonstige') out.farbeText = 'Farbwunsch: fehlt';
+      if (laufWert(e) === 'Ja' && !laufFarbeWert(e)) out.laufFarbe = 'Farbe der Laufschiene: fehlt';
       return out;
     }
     // Der Titel bekommt den Fokus: kein Rahmen um eine Zeile, und die Tastatur geht am Anfang weiter
@@ -6079,6 +6091,7 @@ a.chg { text-decoration: none; }
       function zahl(k, name) { return feld(k, name, '<div class="unit"><input class="in" id="b_' + k + '" data-k="' + k + '" inputmode="decimal" autocomplete="off" value="' + esc(e[k]) + '"><span>cm</span></div>'); }
       var box = oeffnen('<div class="dlg-top"><h3 tabindex="-1">' + titel(i) + '</h3>' + feld('produkt', 'Produkt', wahl('produkt', master.produkte.map(function (x) { return x.name; }))) +
         '<div class="lauf" id="b_lauf"><span id="b_laufL">Flache Laufschiene</span><div class="seg" role="group" aria-labelledby="b_laufL"><button type="button" data-lauf="Nein">Nein</button><button type="button" data-lauf="Ja">Ja</button></div></div>' +
+        feld('laufFarbe', 'Farbe der Laufschiene', wahl('laufFarbe', ['Silber', 'Wie Rahmen']), 'b_lf') + '<div class="hint" id="b_hLauf"></div>' +
         '<div class="grid2">' + feld('farbe', 'Farbe', wahl('farbe', master.farben)) + feld('gewebe', 'Gewebe', wahl('gewebe', master.gewebe)) + '</div>' +
         feld('farbeText', 'Farbwunsch', '<input class="in" id="b_farbeText" data-k="farbeText" autocomplete="off" value="' + esc(e.farbeText || '') + '">', 'b_ft') + '<div class="hint" id="b_hFarbe"></div>' +
         '<div class="grid2">' + zahl('breite', 'Breite') + zahl('hoehe', 'Höhe') + '</div><div class="hint" id="b_hMasse"></div>' +
@@ -6086,19 +6099,20 @@ a.chg { text-decoration: none; }
         '</div><div class="dlg-fix"><div class="acts"><button class="btn primary" data-act="bNimm">Übernehmen</button><button class="btn" data-act="bListe">Zurück zur Liste</button></div></div>');
       function meldung() {
         var f = fehler(i, e);
-        ['breite', 'hoehe', 'farbeText'].forEach(function (k) { $('b_' + k).classList.toggle('err', !!f[k]); });
-        $('b_hFarbe').textContent = f.farbeText || ''; $('b_hMasse').textContent = [f.breite, f.hoehe].filter(Boolean).join(', ');
+        ['breite', 'hoehe', 'farbeText', 'laufFarbe'].forEach(function (k) { $('b_' + k).classList.toggle('err', !!f[k]); });
+        $('b_hLauf').textContent = f.laufFarbe || ''; $('b_hFarbe').textContent = f.farbeText || ''; $('b_hMasse').textContent = [f.breite, f.hoehe].filter(Boolean).join(', ');
         return !Object.keys(f).length;
       }
       function zeig() {
         var w = bestWerte(p, e), lw = laufWaehlbar(e.produkt);
-        $('b_lauf').hidden = !lw; $('b_ft').hidden = e.farbe !== 'Sonstige';
+        $('b_lauf').hidden = !lw; $('b_lf').hidden = laufWert(e) !== 'Ja'; $('b_ft').hidden = e.farbe !== 'Sonstige';
         Array.prototype.forEach.call(box.querySelectorAll('[data-lauf]'), function (b) { b.setAttribute('aria-pressed', String(lw && (e.lauf === 'Ja' ? 'Ja' : 'Nein') === b.dataset.lauf)); });
         // Darunter, was aufgenommen wurde (halb getippte Masse zählen noch nicht)
         var an = bestAnders(p, e).filter(function (k) { return !/ cm$/.test(k) || hasVal(w[k]); }), alt = [];
         function hat(k) { return an.indexOf(k) >= 0; }
         if (hat('Produkt')) alt.push(trimmed(pv(p, 'Produkt')) || 'ohne Produkt');
-        if (hat('Flache Laufschiene') && trimmed(pv(p, 'Flache Laufschiene'))) alt.push(trimmed(pv(p, 'Flache Laufschiene')) === 'Ja' ? 'flache Laufschiene' : 'ohne flache Laufschiene');
+        if (hat('Flache Laufschiene') && trimmed(pv(p, 'Flache Laufschiene'))) alt.push(trimmed(pv(p, 'Flache Laufschiene')) === 'Ja' ? ['flache Laufschiene', laufFarbeTxt(pv(p, 'Laufschiene Farbe'))].filter(Boolean).join(' ') : 'ohne flache Laufschiene');
+        else if (hat('Laufschiene Farbe') && trimmed(pv(p, 'Flache Laufschiene')) === 'Ja' && w['Laufschiene Farbe']) alt.push('Laufschiene ' + (laufFarbeTxt(pv(p, 'Laufschiene Farbe')) || 'ohne Farbe'));
         if (hat('Farbe')) alt.push(trimmed(pv(p, 'Farbe')) || 'ohne Farbe');
         if (hat('Gewebe')) alt.push(trimmed(pv(p, 'Gewebe')) || 'ohne Gewebe');
         if (hat('Breite cm') || hat('Höhe cm')) alt.push(massTxt(pv(p, 'Breite cm'), pv(p, 'Höhe cm')) || 'ohne Masse');
@@ -6114,7 +6128,7 @@ a.chg { text-decoration: none; }
       }
       box.addEventListener('input', getippt); box.addEventListener('change', getippt);   // Auswahlfelder melden je nach Browser nur eines davon
       box.addEventListener('focusout', function (ev) { if (/^(breite|hoehe|farbeText)$/.test(ev.target.dataset.k || '')) meldung(); });
-      box.addEventListener('click', function (ev) { var b = ev.target.closest('[data-lauf]'); if (b) { e.lauf = b.dataset.lauf; zeig(); } });
+      box.addEventListener('click', function (ev) { var b = ev.target.closest('[data-lauf]'); if (b) { e.lauf = b.dataset.lauf; if (box.querySelector('.hint:not(:empty)')) meldung(); zeig(); } });
       zeig(); if (melden) meldung();
       dialogActions.bNimm = function () {
         if (!meldung()) { box.querySelector('.in.err').scrollIntoView({ block: 'nearest' }); return; }
@@ -6173,6 +6187,155 @@ a.chg { text-decoration: none; }
       dialogActions.bZurueck = function () { bestDialog(nr, E); };
       dialog('<h3>Speichern nicht möglich</h3><div class="err-box">' + esc((e && e.message) || String(e)) + '</div><p>Deine Eingaben sind noch da.</p><div class="acts"><button class="btn primary" data-act="bNochmals">Nochmals versuchen</button>' +
         '<button class="btn" data-act="bZurueck">Zurück zu den Eingaben</button></div>');
+    }
+  }
+  // ================= Bestellformular für den Lieferanten =================
+  // Zwei PDFs im Auftragsordner: Türkisch zum Senden, Deutsch zum Prüfen. Es gelten die Angaben für die Bestellung (bv), ohne Kundenname und Preis.
+  // Der Bereich bleibt deutsch, der Lieferant schreibt ihn auf das Produkt. Das Seitenprofil ist bei allen Produkten gleich.
+  var BF_PROFIL = '1.7';   // cm
+  var BF_TXT = {
+    de: { titel: 'Massblatt für Plissee-Systeme', sprache: 'Deutsch', objekt: 'Objekt', schiene: 'Flache Laufschiene', silber: 'silber', wie: 'wie Rahmen', magnet: 'Magnetisch', ohne: 'Ohne Magnet',
+      kopf: ['Nr.', 'Produkt', 'Bereich', 'Breite\n(cm)', 'Höhe\n(cm)', 'Seiten-\nprofil (cm)', 'Verschluss', 'Gewebe', 'Farbe', 'Bild'] },
+    tr: { titel: 'Plise Sineklik Ölçü Formu', sprache: 'Türkçe', objekt: 'Proje', schiene: 'Alçak ray', silber: 'gümüş', wie: 'çerçeve renginde', magnet: 'Mıknatıslı', ohne: 'Mıknatıssız',
+      kopf: ['No', 'Ürün', 'Alan', 'Genişlik\n(cm)', 'Yükseklik\n(cm)', 'Yan profil\n(cm)', 'Kapanış', 'Sineklik tülü', 'Renk', 'Görsel'] }
+  };
+  // Türkische Begriffe: Produkte und Gewebe als Ganzes, Farben Wort für Wort (z. B. «RAL 8017 Braun»)
+  var BF_TR = { 'Klemmsystem': 'Sıkıştırmalı plise sineklik', 'Plissee einflügelig': 'Tek kanatlı plise sineklik', 'Plissee zweiflügelig': 'Çift yönlü plise sineklik (tek tül, iki hareketli profil)',
+    'Plissee zweiflügelig, Mitte schliessend': 'Çift kanatlı plise sineklik (ortadan birleşen)', 'Normal': 'Standart tül', 'Pollenschutz': 'Polen tülü' };
+  var BF_FARBE = { weiss: 'Beyaz', anthrazit: 'Antrasit', silber: 'Gümüş', schwarz: 'Siyah', grau: 'Gri', hellgrau: 'Açık gri', dunkelgrau: 'Koyu gri', braun: 'Kahverengi', hellbraun: 'Açık kahverengi',
+    dunkelbraun: 'Koyu kahverengi', beige: 'Bej', creme: 'Krem', bronze: 'Bronz', gold: 'Altın', rot: 'Kırmızı', 'grün': 'Yeşil', blau: 'Mavi', matt: 'mat', ral: 'RAL' };
+  // Bilder «bestell/01w.jpg» …: 01–03 umlaufender Rahmen, 04–09 flache Laufschiene (silber, wie Rahmen), 10 Klemmsystem; w = weiss, a = anthrazit
+  var BF_BILD = { 'Plissee einflügelig': 1, 'Plissee zweiflügelig': 2, 'Plissee zweiflügelig, Mitte schliessend': 3, 'Klemmsystem': 10 }, bfBilder = {};
+  function bfFarbe(x, fehlt) { return x.replace(/[A-Za-zÀ-ÿ]+/g, function (w) { var t = BF_FARBE[w.toLowerCase()]; if (!t) fehlt.push(w); return t || w; }); }
+  function bfZeile(p) {
+    function w(k) { return trimmed(bv(p, k)); }
+    function cm(k) { var v = Number(bv(p, k)); return hasVal(bv(p, k)) && v > 0 ? String(round(v, 2)) : ''; }
+    var z = { nr: trimmed(pv(p, 'Pos')), bereich: trimmed(pv(p, 'Bereich')) || '–', produkt: w('Produkt'), flach: w('Flache Laufschiene') === 'Ja', lf: w('Laufschiene Farbe'), farbe: w('Farbe'), gewebe: w('Gewebe'), breite: cm('Breite cm'), hoehe: cm('Höhe cm') };
+    // Verschluss aus den Stammdaten («Mit Magnetverschluss», «Ohne Magnetverschluss»)
+    var st = (master.produkte || []).concat(DEFAULTS.produkte).filter(function (x) { return x.name === z.produkt && /magnet/i.test(x.beschreibung || ''); })[0]; z.magnet = st ? (/ohne/i.test(st.beschreibung) ? 'ohne' : 'magnet') : '';
+    z.fehlt = [['Produkt', z.produkt], ['Farbe der Laufschiene', !z.flach || z.lf], ['Farbe', z.farbe && z.farbe !== 'Sonstige'], ['Gewebe', z.gewebe], ['Breite', z.breite], ['Höhe', z.hoehe]].filter(function (x) { return !x[1]; }).map(function (x) { return x[0]; });
+    z.sonder = !!z.farbe && !/^(weiss|anthrazit)$/i.test(z.farbe);
+    var n = BF_BILD[z.produkt]; if (n && n < 4 && z.flach) n = 2 + n * 2 + (z.lf === 'Wie Rahmen' ? 1 : 0);
+    z.bild = n ? ('0' + n).slice(-2) + (/anthrazit|7016/i.test(z.farbe) ? 'a' : 'w') : '';
+    return z;
+  }
+  async function bfLaden(zeilen) {
+    var assets = await loadPdfAssets();
+    if (!assets.fonts) { pdfAssets = null; throw new Error('Die Schrift konnte nicht geladen werden. Bitte die Internetverbindung prüfen.'); }
+    var nr = zeilen.map(function (z) { return z.bild; }).filter(function (x, i, a) { return x && !bfBilder[x] && a.indexOf(x) === i; });
+    await Promise.all(nr.map(async function (x) { var f = await fetch('bestell/' + x + '.jpg'); if (!f.ok) throw new Error('Ein Produktbild konnte nicht geladen werden (' + x + ').'); bfBilder[x] = await blobToDataUrl(await f.blob()); }));
+    return assets.fonts;
+  }
+  // sp = 'de' | 'tr'; offen = Liste, in die Wörter ohne Übersetzung kommen
+  function bfPdf(sp, adresse, zeilen, fonts, offen) {
+    var J = window.jspdf.jsPDF, doc = new J({ unit: 'mm', format: 'a4', compress: true }), T = BF_TXT[sp];
+    var GRUEN = [38, 62, 58], TINTE = [28, 46, 44], GRAU = [90, 105, 102], BRAUN = [148, 78, 43], LINIE = [170, 184, 180], ROT = [205, 28, 28], MITTE = [0, 3, 4, 5, 9], L = 9, R = 201, G = 8;
+    [['BfR', fonts.regular], ['BfS', fonts.semibold], ['BfB', fonts.bold]].forEach(function (x) { doc.addFileToVFS(x[0] + '.ttf', x[1]); doc.addFont(x[0] + '.ttf', x[0], 'normal'); });
+    function txt(f, g, c) { doc.setFont(f, 'normal'); doc.setFontSize(g); doc.setTextColor(c[0], c[1], c[2]); }
+    function wort(x) { if (sp === 'de' || !x) return x; if (!BF_TR[x]) offen.push(x); return BF_TR[x] || x; }
+    function farbe(x) { return sp === 'de' ? x : bfFarbe(x, offen); }
+    function klein(x) { return x.charAt(0).toLocaleLowerCase(sp) + x.slice(1); }
+    function unter(z) {
+      if (!z.flach) return '';
+      return T.schiene + (z.lf === 'Silber' ? ', ' + T.silber : z.lf ? ', ' + (/^(Weiss|Anthrazit)$/.test(z.farbe) ? klein(farbe(z.farbe)) : T.wie) : '');
+    }
+    // Andere Farbe als Weiss oder Anthrazit: rot eingekreist, damit der Lieferant sie nicht übersieht (das Bild zeigt sie nicht)
+    function kreis(c) {
+      doc.setFont('BfR', 'normal'); doc.setFontSize(c.styles.fontSize);
+      var halb = c.text.map(function (x) { return doc.getTextWidth(x) / 2; }), zh = c.styles.fontSize * 1.15 * 0.3528, rx = Math.min(c.width / 2 - 0.5, Math.max.apply(null, halb) * 1.15 + 2), ry = 4;
+      halb.forEach(function (h, i) { var y = Math.max(Math.abs(i - halb.length / 2), Math.abs(i + 1 - halb.length / 2)) * zh; ry = Math.max(ry, y / Math.sqrt(Math.max(0.05, 1 - h * h / (rx * rx))) + 0.8); });
+      doc.setDrawColor(ROT[0], ROT[1], ROT[2]); doc.setLineWidth(0.6); doc.ellipse(c.x + c.width / 2, c.y + c.height / 2, rx, Math.min(ry, c.height / 2 - 0.6), 'S');
+      doc.setDrawColor(LINIE[0], LINIE[1], LINIE[2]); doc.setLineWidth(0.2);
+    }
+    var breiten = [7.5, 30.7, 25.3, 16, 16, 16.9, 19.5, 21.1, 19.8, 19.2], RAND = 1.4;
+    // Passt ein langes Wort (eigene Farbe, eigener Bereich) nicht in die Spalte, wird nur diese Zelle kleiner statt das Wort getrennt
+    function groesse(x, i, weniger) { txt('BfR', G, TINTE); return Math.min(G, Math.floor(10 * G * (breiten[i] - 2 * RAND - 0.1 - (weniger || 0)) / Math.max.apply(null, String(x).split(/\s+/).map(function (w) { return doc.getTextWidth(w); }).concat(1))) / 10); }
+    doc.autoTable({
+      startY: 31, margin: { left: L, right: 210 - R, top: 31, bottom: 12 }, theme: 'grid', rowPageBreak: 'avoid', tableWidth: R - L, head: [T.kopf],
+      body: zeilen.map(function (z) { return [z.nr, '', z.bereich, z.breite || '–', z.hoehe || '–', BF_PROFIL, T[z.magnet] || '–', wort(z.gewebe) || '–', farbe(z.farbe) || '–', '']; }),
+      styles: { font: 'BfR', fontStyle: 'normal', fontSize: G, textColor: TINTE, lineColor: LINIE, lineWidth: 0.2, cellPadding: { vertical: 1.8, horizontal: RAND }, valign: 'middle', overflow: 'linebreak' },
+      headStyles: { font: 'BfS', fontStyle: 'normal', fontSize: 7.5, fillColor: GRUEN, textColor: 255, minCellHeight: 11, lineWidth: 0 }, bodyStyles: { minCellHeight: 26 },
+      columnStyles: breiten.reduce(function (o, w, i) { o[i] = { cellWidth: w }; if (MITTE.indexOf(i) >= 0) o[i].halign = 'center'; return o; }, {}),
+      didParseCell: function (d) {
+        if (d.section === 'head' && MITTE.indexOf(d.column.index) >= 0) d.cell.styles.halign = 'center';
+        if (d.section === 'body' && (d.column.index === 3 || d.column.index === 4)) { d.cell.styles.font = 'BfS'; d.cell.styles.fontSize = 10; }
+        if (d.section === 'body' && (d.column.index === 2 || d.column.index === 7 || d.column.index === 8)) d.cell.styles.fontSize = groesse(d.cell.raw, d.column.index, d.column.index === 8 && zeilen[d.row.index].sonder ? 1.7 : 0);
+        if (d.section === 'body' && d.column.index === 8 && zeilen[d.row.index].sonder) d.cell.styles.halign = 'center';
+      },
+      didDrawCell: function (d) {
+        if (d.section !== 'body') return;
+        var z = zeilen[d.row.index], c = d.cell;
+        if (d.column.index === 9 && z.bild) doc.addImage(bfBilder[z.bild], 'JPEG', c.x + (c.width - 18.4) / 2, c.y + (c.height - 23) / 2, 18.4, 23, z.bild);
+        if (d.column.index === 8 && z.sonder) kreis(c);
+        if (d.column.index !== 1) return;
+        // Produkt fett; nur bei der flachen Laufschiene eine zweite Zeile
+        txt('BfS', G, TINTE); var a = doc.splitTextToSize(wort(z.produkt) || '–', c.width - 2 * RAND), u = unter(z); txt('BfR', G, GRAU); var b = u ? doc.splitTextToSize(u, c.width - 2 * RAND) : [];
+        var LH = 3.6, y = c.y + (c.height - (a.length + b.length) * LH - (b.length ? 1 : 0)) / 2 + 2.45;
+        txt('BfS', G, TINTE); a.forEach(function (x) { doc.text(x, c.x + RAND, y); y += LH; });
+        y += 1; txt('BfR', G, GRAU); b.forEach(function (x) { doc.text(x, c.x + RAND, y); y += LH; });
+      }
+    });
+    var n = doc.getNumberOfPages();
+    for (var i = 1; i <= n; i++) {
+      doc.setPage(i); txt('BfB', 17, TINTE); doc.text(T.titel, L, 17);
+      if (adresse) { txt('BfR', 10, GRAU); doc.text(T.objekt + ':', L, 25); var w = doc.getTextWidth(T.objekt + ': '); txt('BfS', 10, TINTE); doc.text(adresse, L + w + 0.6, 25); }
+      txt('BfR', 8.5, GRAU); doc.text(i + ' / ' + n, R, 17, { align: 'right' }); var s = doc.getTextWidth(i + ' / ' + n);
+      txt('BfS', 8.5, BRAUN); doc.text(T.sprache, R - s - 5, 17, { align: 'right' });
+      doc.setDrawColor(LINIE[0], LINIE[1], LINIE[2]); doc.setLineWidth(0.2); doc.line(R - s - 2.5, 14.4, R - s - 2.5, 17.6);
+    }
+    return doc.output('blob');
+  }
+  // Fest = Kaufvertrag oder angenommene Offerte
+  function bestFest(r) { return ov(r, 'Verkaufsart') !== 'Offerte' || trimmed(ov(r, 'Offertenstatus')) === 'Angenommen'; }
+  async function bestFormular(nr, trotzdem) {
+    if (busy) return; busy = true;
+    dialog('<h3>Bestellformular wird erstellt …</h3><p>Zwei PDFs, Türkisch und Deutsch</p>');
+    try {
+      await loadOrders(); if (ord.err) throw new Error(ord.err);   // immer mit dem neuesten Stand aus dem Büro-Excel
+      var r = findOrder(nr); if (!r || !bestFest(r)) throw new Error('Der Auftrag ' + nr + ' ist im Büro-Excel nicht mehr da oder nicht mehr angenommen.');
+      var zeilen = posOf(nr).map(bfZeile), luecken = zeilen.filter(function (z) { return z.fehlt.length; }), adresse = [trimmed(ov(r, 'Strasse')), [trimmed(ov(r, 'PLZ')), trimmed(ov(r, 'Ort'))].filter(Boolean).join(' ')].filter(Boolean).join(', ');
+      if (!zeilen.length) throw new Error('Zu diesem Auftrag gibt es im Blatt «Positionen» keine Produkte.');
+      if (luecken.length && !trotzdem) {
+        busy = false;
+        dialogActions.bfAnpassen = function () { bestDialog(nr); };
+        dialogActions.bfTrotzdem = function () { bestFormular(nr, true); };
+        dialog('<h3>Noch nicht vollständig</h3><p>Für die Bestellung fehlt:</p><ul>' + luecken.map(function (z) { return '<li>' + esc(z.nr + '. ' + z.bereich + ': ' + z.fehlt.join(', ')) + '</li>'; }).join('') + '</ul><div class="acts">' +
+          (bestOffen(r) ? '<button class="btn primary" data-act="bfAnpassen">Bestellung anpassen</button>' : '') + '<button class="btn" data-act="bfTrotzdem">Trotzdem erstellen</button><button class="btn" data-act="close">Abbrechen</button></div>');
+        return;
+      }
+      var fonts = await bfLaden(zeilen), offen = [], ordner = orderFolderPath(r).split('/').pop(), teile = [];
+      var pdfs = [['Türkisch', 'tr'], ['Deutsch', 'de']].map(function (x) { return { sp: x[0], name: 'Bestellformular_' + nr + '_' + x[0] + '.pdf', blob: bfPdf(x[1], adresse, zeilen, fonts, offen) }; });
+      for (var i = 0; i < pdfs.length; i++) { var f = await saveOrderPdf(ordner, pdfs[i].name, pdfs[i].blob); pdfs[i].url = f.webUrl; teile.push(pdfs[i]); }
+      busy = false; if (ord.sel === nr) loadDocs(nr);
+      offen = offen.filter(function (x, i) { return offen.indexOf(x) === i; });
+      bfFenster('Bestellformular erstellt', 'Auftrag ' + nr + ', ' + prodTxt(zeilen.length) + '. Beide PDFs liegen im Ordner des Auftrags.' +
+        (offen.length ? ' Ohne türkische Übersetzung: ' + offen.map(function (x) { return '«' + x + '»'; }).join(', ') + '. Das steht im Formular deutsch.' : ''), teile);
+    } catch (e) {
+      busy = false; dialogActions.bfNochmals = function () { bestFormular(nr, trotzdem); };
+      dialog('<h3>Bestellformular nicht erstellt</h3><div class="err-box">' + esc((e && e.message) || String(e)) + '</div><div class="acts"><button class="btn primary" data-act="bfNochmals">Nochmals versuchen</button><button class="btn" data-act="close">Schliessen</button></div>');
+    }
+  }
+  // teile = [{ sp, name, blob, url }]; geteilt wird das erste, über das Teilen-Menü des iPhones (am PC öffnet sich das PDF)
+  function bfFenster(titel, text, teile) {
+    var x = teile[0];
+    dialogActions.bfTeilen = function () {
+      var f = new File([x.blob], x.name, { type: 'application/pdf' });
+      if (navigator.canShare && navigator.canShare({ files: [f] })) navigator.share({ files: [f] }).catch(function () { }); else window.open(x.url, '_blank');
+    };
+    dialog('<h3>' + esc(titel) + '</h3><p>' + esc(text) + '</p><div class="acts"><button class="btn primary" data-act="bfTeilen">' + x.sp + ' teilen</button>' +
+      teile.map(function (t) { return '<a class="btn" href="' + esc(t.url) + '" target="_blank" rel="noopener">' + t.sp + ' ansehen</a>'; }).join('') + '<button class="btn" data-act="close">Fertig</button></div>');
+  }
+  // Später aus der Kachel «Dokumente»
+  async function bfHolen(nr, id) {
+    var x = docsOf(nr).filter(function (d) { return d.id === id; })[0]; if (!x || busy) return;
+    busy = true; dialog('<h3>Bestellformular</h3><p>PDF wird geholt …</p>');
+    try {
+      var it = await graph('GET', '/me/drive/items/' + id), f = await fetch(it['@microsoft.graph.downloadUrl']);
+      if (!f.ok) throw new Error('Fehler ' + f.status);
+      busy = false; bfFenster('Bestellformular', 'Auftrag ' + nr + ', erstellt am ' + dateCH(x.date) + '.', [{ sp: x.sprache, name: x.name, blob: new Blob([await f.arrayBuffer()], { type: 'application/pdf' }), url: x.url }]);
+    } catch (e) {
+      busy = false;
+      dialog('<h3>PDF nicht geladen</h3><div class="err-box">' + esc((e && e.message) || String(e)) + '</div><div class="acts"><button class="btn primary" data-act="close">OK</button></div>');
     }
   }
   // ================= Unterschrift des Kunden =================
@@ -7399,6 +7562,8 @@ a.chg { text-decoration: none; }
     else if (act === 'fix') fixFromOrder(nr);
     else if (act === 'best') bestDialog(nr);
     else if (act === 'bestZeig') bestZeigen(nr);
+    else if (act === 'bForm') bestFormular(nr);
+    else if (act === 'bfTeil') bfHolen(nr, b.dataset.id);
     else if (act === 'invoice') invoice(nr);
     else if (act === 'dun') dunning(nr, Number(b.dataset.s));
     else if (act === 'gFold') { ord.gOpen = !ord.gOpen; renderDetail(); }
