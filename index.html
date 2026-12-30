@@ -3776,7 +3776,7 @@ a.chg { text-decoration: none; }
       tuer: makeGrid(range(80, 200), range(200, 260), function (w, h) { return 500 + 37.5 * (w - 90) / 10 + 15 * (h - 210) / 10; })
     }
   };
-  var APP_VERSION = '30.12.2026 · 8p';
+  var APP_VERSION = '30.12.2026 · 8q';
   var KEY_STATE = 'flyguard-erfassung-v1', KEY_MASTER = 'flyguard-stammdaten-v2';
   // «lauf» (flache Laufschiene: 'Ja' / 'Nein' / '') hat kein Eingabefeld, sondern den Ja/Nein-Schalter
   // Tiefe wird seit 7h nicht mehr erfasst (alte Aufträge behalten ihre Tiefe im Excel)
@@ -6217,7 +6217,7 @@ a.chg { text-decoration: none; }
   }
   // ================= Bestellformular für den Lieferanten =================
   // Zwei PDFs im Auftragsordner: Türkisch zum Senden, Deutsch zum Prüfen. Es gelten die Angaben für die Bestellung (bv), ohne Kundenname und Preis.
-  // Der Bereich bleibt deutsch, der Lieferant schreibt ihn auf das Produkt. Das Seitenprofil ist bei allen Produkten gleich.
+  // Bereich und Bemerkung darunter bleiben immer deutsch: Der Lieferant schreibt sie so auf das Produkt, damit man sieht, wohin es gehört. Das Seitenprofil ist bei allen Produkten gleich.
   var BF_PROFIL = '1.7';   // cm
   var BF_TXT = {
     de: { titel: 'Massblatt für Plissee-Systeme', sprache: 'Deutsch', objekt: 'Objekt', schiene: 'Flache Laufschiene', silber: 'silber', wie: 'wie Rahmen', magnet: 'Magnetisch', ohne: 'Ohne Magnet',
@@ -6236,7 +6236,7 @@ a.chg { text-decoration: none; }
   function bfZeile(p) {
     function w(k) { return trimmed(bv(p, k)); }
     function cm(k) { var v = Number(bv(p, k)); return hasVal(bv(p, k)) && v > 0 ? String(round(v, 2)) : ''; }
-    var z = { nr: trimmed(pv(p, 'Pos')), bereich: trimmed(pv(p, 'Bereich')) || '–', produkt: w('Produkt'), flach: w('Flache Laufschiene') === 'Ja', lf: w('Laufschiene Farbe'), farbe: w('Farbe'), gewebe: w('Gewebe'), breite: cm('Breite cm'), hoehe: cm('Höhe cm') };
+    var z = { nr: trimmed(pv(p, 'Pos')), bereich: trimmed(pv(p, 'Bereich')) || '–', bem: w('Bemerkung').replace(/[^\S\n]+/g, ' ').replace(/ ?\n[\s]*/g, '\n'), produkt: w('Produkt'), flach: w('Flache Laufschiene') === 'Ja', lf: w('Laufschiene Farbe'), farbe: w('Farbe'), gewebe: w('Gewebe'), breite: cm('Breite cm'), hoehe: cm('Höhe cm') };
     // Verschluss aus den Stammdaten («Mit Magnetverschluss», «Ohne Magnetverschluss»)
     var st = (master.produkte || []).concat(DEFAULTS.produkte).filter(function (x) { return x.name === z.produkt && /magnet/i.test(x.beschreibung || ''); })[0]; z.magnet = st ? (/ohne/i.test(st.beschreibung) ? 'ohne' : 'magnet') : '';
     z.fehlt = [['Produkt', z.produkt], ['Farbe der Laufschiene', !z.flach || z.lf], ['Farbe', z.farbe && z.farbe !== 'Sonstige'], ['Gewebe', z.gewebe], ['Breite', z.breite], ['Höhe', z.hoehe]].filter(function (x) { return !x[1]; }).map(function (x) { return x[0]; });
@@ -6274,11 +6274,13 @@ a.chg { text-decoration: none; }
       doc.setDrawColor(LINIE[0], LINIE[1], LINIE[2]); doc.setLineWidth(0.2);
     }
     var breiten = [7.5, 30.7, 25.3, 16, 16, 16.9, 19.5, 21.1, 19.8, 19.2], RAND = 1.4;
-    // Passt ein langes Wort (eigene Farbe, eigener Bereich) nicht in die Spalte, wird nur diese Zelle kleiner statt das Wort getrennt
-    function groesse(x, i, weniger) { txt('BfR', G, TINTE); return Math.min(G, Math.floor(10 * G * (breiten[i] - 2 * RAND - 0.1 - (weniger || 0)) / Math.max.apply(null, String(x).split(/\s+/).map(function (w) { return doc.getTextWidth(w); }).concat(1))) / 10); }
+    // Passt ein langes Wort (eigene Farbe, eigener Bereich, Bemerkung) nicht in die Spalte, wird nur diese Zelle kleiner statt das Wort getrennt (höchstens bis 5 pt, Bereich und Bemerkung 6.5 pt, der Lieferant schreibt sie ab)
+    function groesse(x, i, weniger) { txt('BfR', G, TINTE); return Math.max(i === 2 ? 6.5 : 5, Math.min(G, Math.floor(10 * G * (breiten[i] - 2 * RAND - 0.1 - (weniger || 0)) / Math.max.apply(null, String(x).split(/\s+/).map(function (w) { return doc.getTextWidth(w); }).concat(1))) / 10)); }
+    // Zu breite Wörter mit Bindestrich oder Schrägstrich zuerst dort trennen
+    function trenne(x, i) { txt('BfR', G, TINTE); return x.replace(/\S+/g, function (w) { return doc.getTextWidth(w) > breiten[i] - 2 * RAND - 0.1 ? w.replace(/([-\/])(?=.)/g, '$1 ') : w; }); }
     doc.autoTable({
       startY: 31, margin: { left: L, right: 210 - R, top: 31, bottom: 12 }, theme: 'grid', rowPageBreak: 'avoid', tableWidth: R - L, head: [T.kopf],
-      body: zeilen.map(function (z) { return [z.nr, '', z.bereich, z.breite || '–', z.hoehe || '–', BF_PROFIL, T[z.magnet] || '–', wort(z.gewebe) || '–', farbe(z.farbe) || '–', '']; }),
+      body: zeilen.map(function (z) { return [z.nr, '', trenne(z.bereich + (z.bem ? '\n' + z.bem : ''), 2), z.breite || '–', z.hoehe || '–', BF_PROFIL, T[z.magnet] || '–', wort(z.gewebe) || '–', farbe(z.farbe) || '–', '']; }),
       styles: { font: 'BfR', fontStyle: 'normal', fontSize: G, textColor: TINTE, lineColor: LINIE, lineWidth: 0.2, cellPadding: { vertical: 1.8, horizontal: RAND }, valign: 'middle', overflow: 'linebreak' },
       headStyles: { font: 'BfS', fontStyle: 'normal', fontSize: 7.5, fillColor: GRUEN, textColor: 255, minCellHeight: 11, lineWidth: 0 }, bodyStyles: { minCellHeight: 26 },
       columnStyles: breiten.reduce(function (o, w, i) { o[i] = { cellWidth: w }; if (MITTE.indexOf(i) >= 0) o[i].halign = 'center'; return o; }, {}),
