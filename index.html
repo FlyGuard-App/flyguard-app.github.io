@@ -3776,7 +3776,7 @@ a.chg { text-decoration: none; }
       tuer: makeGrid(range(80, 200), range(200, 260), function (w, h) { return 500 + 37.5 * (w - 90) / 10 + 15 * (h - 210) / 10; })
     }
   };
-  var APP_VERSION = '30.12.2026 · 8r';
+  var APP_VERSION = '30.12.2026 · 8s';
   var KEY_STATE = 'flyguard-erfassung-v1', KEY_MASTER = 'flyguard-stammdaten-v2';
   // «lauf» (flache Laufschiene: 'Ja' / 'Nein' / '') hat kein Eingabefeld, sondern den Ja/Nein-Schalter
   // Tiefe wird seit 7h nicht mehr erfasst (alte Aufträge behalten ihre Tiefe im Excel)
@@ -5389,8 +5389,9 @@ a.chg { text-decoration: none; }
       step = 1; showSteps(1, '', FIX_STEPS);
       var pos = positions(), tt = totals(), c = state.customer, iE = H.indexOf('Einzelpreise');
       tt.einzel = u ? u.einzel : iE >= 0 && einzelJa(row[iE]);
-      var pdf = await makePdf({ orderNo: k.nr, kind: kind, dateText: u ? u.dateText : dateCH(now), validUntil: dateCH(addDays(now, firma().gueltigTage || 30)), customer: c, positions: pos, totals: tt,
-        signature: k.signature || null, ohneSig: fehlt, signPlace: trimmed(c.ort), signDate: u ? u.signDate : '', vermerk: u ? vermerkNeu(u, pos, c, dateCH(now)) : null });
+      var posV = u ? wieUnterschrieben(u, pos) : pos;
+      var pdf = await makePdf({ orderNo: k.nr, kind: kind, dateText: u ? u.dateText : dateCH(now), validUntil: dateCH(addDays(now, firma().gueltigTage || 30)), customer: c, positions: posV, totals: tt,
+        signature: k.signature || null, ohneSig: fehlt, signPlace: trimmed(c.ort), signDate: u ? u.signDate : '', vermerk: u ? vermerkNeu(u, posV, c, dateCH(now)) : null });
       var docName = kind === 'direkt' ? 'Kaufvertrag' : 'Offerte';
       var person = safeName([c.nachname, c.vorname].filter(Boolean).join(' ')) || 'Kunde';
       var fileName = docName + '_' + k.nr + '_' + person.replace(/ /g, '_') + '.pdf';
@@ -6442,6 +6443,11 @@ a.chg { text-decoration: none; }
   // Unterschrift und frühere Vermerke kommen aus dem PDF in OneDrive. Vorher wird geprüft, ob die App genau diesen Vertrag nachbilden kann. Sonst stünde die
   // Unterschrift unter einem Text, den der Kunde nie gesehen hat (z. B. andere AGB), ohne dass der Vermerk es sagt.
   var VERMERK_KEY = 'FlyGuard-Vermerk:';
+  // Die Beschreibung der Produkte kommt aus den Stammdaten und kann seit der Unterschrift geändert sein. So stand sie früher im Vertrag (Klemmsystem bis 30.12.2026)
+  var BESCHR_ALT = { 'Klemmsystem': 'Mit Magnetverschluss' };
+  function mitBeschr(pos, text) { return pos.map(function (p, i) { var t = text(p, i); return t == null ? p : Object.assign({}, p, { beschreibung: t }); }); }
+  // Solange das Produkt gleich ist, bleibt seine Beschreibung im Vertrag so, wie sie unterschrieben wurde
+  function wieUnterschrieben(u, pos) { return mitBeschr(pos, function (p, i) { var a = u.pos[i]; return a && a.produkt === p.produkt ? a.beschreibung : null; }); }
   // Was beim Übernehmen gleich bleiben muss, und der Tag der Unterschrift (leer = nicht unterschrieben)
   function vorherVon(c, tt, sig) { return { cust: [c.vorname, c.nachname, c.strasse, c.plz, c.ort].map(trimmed), total: tt.total, count: tt.count, sig: sig || '' }; }
   // '' = übernehmen möglich, sonst der Grund
@@ -6468,10 +6474,11 @@ a.chg { text-decoration: none; }
     if (trimmed(c.telefon) !== u.tel) z.push('Telefon neu: ' + (trimmed(c.telefon) || 'keines') + ' (vorher: ' + (u.tel || 'keines') + ')');
     return z;
   }
-  // Frühere Vermerke bleiben stehen, am gleichen Tag kommt die Zeile dazu
+  // Frühere Vermerke bleiben stehen, am gleichen Tag kommt die Zeile dazu. b = Beschreibung pro Produkt in diesem Vertrag (nicht sichtbar, für die nächste Übernahme)
   function vermerkNeu(u, pos, c, am) {
     var l = JSON.parse(JSON.stringify(u.vermerk)), z = vermerkZeilen(u, pos, c), e = l[l.length - 1];
     if (z.length) { if (e && e.am === am) e.z = e.z.concat(z); else l.push({ am: am, z: z }); }
+    if (l.length) l[l.length - 1].b = pos.map(function (p) { return p.beschreibung; });
     return l;
   }
   function vermerkTitel(am) { return 'Nach der Unterschrift geändert am ' + am + ', mit dem Kunden mündlich vereinbart'; }
@@ -6544,8 +6551,11 @@ a.chg { text-decoration: none; }
     if (!alt.sig) throw new Error('Im Kaufvertrag wurde keine Unterschrift des Kunden gefunden.');
     var u = { sig: alt.sig, dateText: serialText(ov(r, 'Erfasst am')), signDate: am, vermerk: alt.vermerk, pos: d.pos, tel: d.cust.telefon, stand: sigStand(r, d) };
     // Nachbilden: gleiche Texte wie im PDF? Einzelpreise so, wie sie im Vertrag stehen (sie lassen sich nachher noch umstellen, der Vertrag bleibt)
-    for (var i = 0; i < 2 && u.einzel === undefined; i++) {
-      var e = i ? !d.totals.einzel : d.totals.einzel, pdf = await makePdf({ kind: 'direkt', orderNo: k.nr, dateText: u.dateText, signDate: am, signPlace: d.cust.ort, customer: d.cust, positions: d.pos,
+    // Produktbeschreibung so, wie sie im Vertrag steht: laut letztem Vermerk, sonst die heutige oder die frühere
+    var b = (alt.vermerk[alt.vermerk.length - 1] || {}).b, wahl = b ? [mitBeschr(d.pos, function (p, i) { return b[i]; })] : [d.pos, mitBeschr(d.pos, function (p) { return BESCHR_ALT[p.produkt]; })];
+    for (var i = 0; i < wahl.length * 2 && u.einzel === undefined; i++) {
+      u.pos = wahl[i >> 1];
+      var e = i % 2 ? !d.totals.einzel : d.totals.einzel, pdf = await makePdf({ kind: 'direkt', orderNo: k.nr, dateText: u.dateText, signDate: am, signPlace: d.cust.ort, customer: d.cust, positions: u.pos,
         totals: { total: d.totals.total, count: d.totals.count, einzel: e }, signature: u.sig, vermerk: u.vermerk });
       if ((await vertragLesen(await pdf.arrayBuffer(), true)).texte === alt.texte) u.einzel = e;
     }
@@ -6560,7 +6570,7 @@ a.chg { text-decoration: none; }
     try {
       // Abgebrochen, nachdem der alte Vertrag schon abgelegt war: mit den gemerkten Angaben weitermachen
       var u = k.alt && k.ueber && k.signature ? Object.assign({ sig: k.signature }, k.ueber) : await sigHolen(k);
-      var c = state.customer, pos = positions(), l = vermerkNeu(u, pos, c, dateCH(k.dateIso ? new Date(k.dateIso) : new Date())), tt = totals(); tt.einzel = u.einzel;
+      var c = state.customer, pos = wieUnterschrieben(u, positions()), l = vermerkNeu(u, pos, c, dateCH(k.dateIso ? new Date(k.dateIso) : new Date())), tt = totals(); tt.einzel = u.einzel;
       await makePdf({ kind: 'direkt', orderNo: k.nr, dateText: u.dateText, signDate: u.signDate, signPlace: trimmed(c.ort), customer: c, positions: pos, totals: tt, signature: u.sig, vermerk: l });   // hat der Vermerk Platz?
       busy = false;
       dialog('<h3>Unterschrift übernehmen</h3><p>Die Unterschrift vom ' + esc(u.signDate) + ' bleibt. ' + (l.length ? 'Unter den Unterschriften steht im Vertrag:</p>' +
