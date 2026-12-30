@@ -3776,7 +3776,7 @@ a.chg { text-decoration: none; }
       tuer: makeGrid(range(80, 200), range(200, 260), function (w, h) { return 500 + 37.5 * (w - 90) / 10 + 15 * (h - 210) / 10; })
     }
   };
-  var APP_VERSION = '30.12.2026 · 8u';
+  var APP_VERSION = '30.12.2026 · 8v';
   var KEY_STATE = 'flyguard-erfassung-v1', KEY_MASTER = 'flyguard-stammdaten-v2';
   // «lauf» (flache Laufschiene: 'Ja' / 'Nein' / '') hat kein Eingabefeld, sondern den Ja/Nein-Schalter
   // Tiefe wird seit 7h nicht mehr erfasst (alte Aufträge behalten ihre Tiefe im Excel)
@@ -6222,8 +6222,10 @@ a.chg { text-decoration: none; }
   var BF_PROFIL = '1.7';   // cm
   var BF_TXT = {
     de: { titel: 'Massblatt für Plissee-Systeme', sprache: 'Deutsch', objekt: 'Objekt', schiene: 'Flache Laufschiene', silber: 'silber', wie: 'wie Rahmen', magnet: 'Magnetisch', ohne: 'Ohne Magnet',
+      bitte: ['Bitte alle Ecken abdecken oder uns die Teile zum Abdecken mitsenden.', 'Wir würden es schätzen, wenn der Text aus der Spalte «Bereich» auf der Verpackung jedes Produkts steht.'],
       kopf: ['Nr.', 'Produkt', 'Bereich', 'Breite\n(cm)', 'Höhe\n(cm)', 'Seiten-\nprofil (cm)', 'Verschluss', 'Gewebe', 'Farbe', 'Bild'] },
     tr: { titel: 'Plise Sineklik Ölçü Formu', sprache: 'Türkçe', objekt: 'Proje', schiene: 'Alçak ray', silber: 'gümüş', wie: 'çerçeve renginde', magnet: 'Mıknatıslı', ohne: 'Mıknatıssız',
+      bitte: ['Lütfen tüm köşeleri kapatın veya kapatmak için gerekli parçaları bize gönderin.', 'Her ürünün ambalajının üzerine «Alan» sütunundaki yazıyı yazarsanız seviniriz.'],
       kopf: ['No', 'Ürün', 'Alan', 'Genişlik\n(cm)', 'Yükseklik\n(cm)', 'Yan profil\n(cm)', 'Kapanış', 'Sineklik tülü', 'Renk', 'Görsel'] }
   };
   // Türkische Begriffe (die Produktnamen hat der Betrieb so vorgegeben): Produkte und Gewebe als Ganzes, Farben Wort für Wort (z. B. «RAL 8017 Braun»)
@@ -6291,7 +6293,7 @@ a.chg { text-decoration: none; }
     // Zu breite Wörter mit Bindestrich oder Schrägstrich zuerst dort trennen
     function trenne(x, i) { txt('BfR', G, TINTE); return x.replace(/\S+/g, function (w) { return doc.getTextWidth(w) > breiten[i] - 2 * RAND - 0.1 ? w.replace(/([-\/])(?=.)/g, '$1 ') : w; }); }
     doc.autoTable({
-      startY: 31, margin: { left: L, right: 210 - R, top: 31, bottom: 12 }, theme: 'grid', rowPageBreak: 'avoid', tableWidth: R - L, head: [T.kopf],
+      startY: 40.5, margin: { left: L, right: 210 - R, top: 40.5, bottom: 11 }, theme: 'grid', rowPageBreak: 'avoid', tableWidth: R - L, head: [T.kopf],
       body: zeilen.map(function (z) { return [z.nr, '', trenne(z.kurz + (z.bem ? '\n' + z.bem : ''), 2), z.breite || '–', z.hoehe || '–', BF_PROFIL, T[z.magnet] || '–', wort(z.gewebe) || '–', farbe(z.farbe) || '–', '']; }),
       styles: { font: 'BfR', fontStyle: 'normal', fontSize: G, textColor: TINTE, lineColor: LINIE, lineWidth: 0.2, cellPadding: { vertical: 1.8, horizontal: RAND }, valign: 'middle', overflow: 'linebreak' },
       headStyles: { font: 'BfS', fontStyle: 'normal', fontSize: 7.5, fillColor: GRUEN, textColor: 255, minCellHeight: 11, lineWidth: 0 }, bodyStyles: { minCellHeight: 26 },
@@ -6319,6 +6321,7 @@ a.chg { text-decoration: none; }
     for (var i = 1; i <= n; i++) {
       doc.setPage(i); txt('BfB', 17, TINTE); doc.text(T.titel, L, 17);
       if (adresse) { txt('BfR', 10, GRAU); doc.text(T.objekt + ':', L, 25); var w = doc.getTextWidth(T.objekt + ': '); txt('BfS', 10, TINTE); doc.text(adresse, L + w + 0.6, 25); }
+      txt('BfS', 8.5, TINTE); T.bitte.forEach(function (x, k) { doc.text(x, L, 31 + k * 4.6); });   // Bitten an den Lieferanten
       txt('BfR', 8.5, GRAU); doc.text(i + ' / ' + n, R, 17, { align: 'right' }); var s = doc.getTextWidth(i + ' / ' + n);
       txt('BfS', 8.5, BRAUN); doc.text(T.sprache, R - s - 5, 17, { align: 'right' });
       doc.setDrawColor(LINIE[0], LINIE[1], LINIE[2]); doc.setLineWidth(0.2); doc.line(R - s - 2.5, 14.4, R - s - 2.5, 17.6);
