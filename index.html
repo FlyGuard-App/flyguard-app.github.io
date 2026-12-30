@@ -3776,7 +3776,7 @@ a.chg { text-decoration: none; }
       tuer: makeGrid(range(80, 200), range(200, 260), function (w, h) { return 500 + 37.5 * (w - 90) / 10 + 15 * (h - 210) / 10; })
     }
   };
-  var APP_VERSION = '30.12.2026 · 8s';
+  var APP_VERSION = '30.12.2026 · 8t';
   var KEY_STATE = 'flyguard-erfassung-v1', KEY_MASTER = 'flyguard-stammdaten-v2';
   // «lauf» (flache Laufschiene: 'Ja' / 'Nein' / '') hat kein Eingabefeld, sondern den Ja/Nein-Schalter
   // Tiefe wird seit 7h nicht mehr erfasst (alte Aufträge behalten ihre Tiefe im Excel)
@@ -6226,9 +6226,9 @@ a.chg { text-decoration: none; }
     tr: { titel: 'Plise Sineklik Ölçü Formu', sprache: 'Türkçe', objekt: 'Proje', schiene: 'Alçak ray', silber: 'gümüş', wie: 'çerçeve renginde', magnet: 'Mıknatıslı', ohne: 'Mıknatıssız',
       kopf: ['No', 'Ürün', 'Alan', 'Genişlik\n(cm)', 'Yükseklik\n(cm)', 'Yan profil\n(cm)', 'Kapanış', 'Sineklik tülü', 'Renk', 'Görsel'] }
   };
-  // Türkische Begriffe: Produkte und Gewebe als Ganzes, Farben Wort für Wort (z. B. «RAL 8017 Braun»)
-  var BF_TR = { 'Klemmsystem': 'Sıkıştırmalı plise sineklik', 'Plissee einflügelig': 'Tek kanatlı plise sineklik', 'Plissee zweiflügelig': 'Çift yönlü plise sineklik (tek tül, iki hareketli profil)',
-    'Plissee zweiflügelig, Mitte schliessend': 'Çift kanatlı plise sineklik (ortadan birleşen)', 'Normal': 'Standart tül', 'Pollenschutz': 'Polen tülü' };
+  // Türkische Begriffe (die drei Plissee-Namen hat der Betrieb so vorgegeben): Produkte und Gewebe als Ganzes, Farben Wort für Wort (z. B. «RAL 8017 Braun»)
+  var BF_TR = { 'Klemmsystem': 'Sıkıştırmalı plise sineklik', 'Plissee einflügelig': 'Akordiyon Pilise', 'Plissee zweiflügelig': 'Ortada Gezen Sineklik',
+    'Plissee zweiflügelig, Mitte schliessend': 'Duble', 'Normal': 'Standart tül', 'Pollenschutz': 'Polen tülü' };
   var BF_FARBE = { weiss: 'Beyaz', anthrazit: 'Antrasit', silber: 'Gümüş', schwarz: 'Siyah', grau: 'Gri', hellgrau: 'Açık gri', dunkelgrau: 'Koyu gri', braun: 'Kahverengi', hellbraun: 'Açık kahverengi',
     dunkelbraun: 'Koyu kahverengi', beige: 'Bej', creme: 'Krem', bronze: 'Bronz', gold: 'Altın', rot: 'Kırmızı', 'grün': 'Yeşil', blau: 'Mavi', matt: 'mat', ral: 'RAL' };
   // Bilder «bestell/01w.jpg» …: 01–03 umlaufender Rahmen, 04–09 flache Laufschiene (silber, wie Rahmen), 10 Klemmsystem; w = weiss, a = anthrazit
